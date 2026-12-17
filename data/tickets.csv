@@ -1,0 +1,27 @@
+ticket_id,created_at,employee_id,department,category,priority,team,summary,kb_id,status
+TCK-1001,2026-12-12 09:39,2027,משאבי אנוש,hardware,P4,Desktop Support,בקשה לאוזניות חדשות,KB-016,open
+TCK-1002,2026-12-12 16:02,2011,משאבי אנוש,security,P1,Security,מייל חשוד שמבקש לעדכן פרטי בנק,KB-033,open
+TCK-1003,2026-12-13 02:11,2004,הנדסה,hardware,P3,Desktop Support,המדפסת בקומה 2 לא מדפיסה,KB-009,open
+TCK-1004,2026-12-13 03:26,2021,תפעול,software,P3,App Support,קובץ התקציב באקסל נתקע,KB-018,open
+TCK-1005,2026-12-13 05:18,2035,משאבי אנוש,access,P4,IAM,בקשת גישה לתיקיית המכרזים,KB-027,open
+TCK-1006,2026-12-13 06:26,2063,שירות לקוחות,network,P4,Network,קוד אורח לספק שמגיע מחר,KB-008,open
+TCK-1007,2026-12-13 18:50,2048,רכש,software,P3,App Support,המיקרופון לא עובד בפגישות Teams,KB-022,open
+TCK-1008,2026-12-14 10:52,2034,מכירות,access,P4,IAM,פתיחת משתמש לעובד שמתחיל ביום ראשון,KB-032,open
+TCK-1009,2026-12-14 14:22,2013,תפעול,hardware,P3,Desktop Support,הוחלף טונר במדפסת קומה 1,KB-010,closed
+TCK-1010,2026-12-14 21:39,2043,משאבי אנוש,access,P2,IAM,החשבון נעול ואי אפשר להתחבר,KB-026,open
+TCK-1011,2026-12-15 06:40,2064,רכש,security,P1,Security,"התראת אנטי וירוס, נבדקה ונסגרה",KB-038,closed
+TCK-1012,2026-12-15 10:38,2042,מכירות,access,P2,IAM,איפוס סיסמה בוצע,KB-025,closed
+TCK-1013,2026-12-15 12:48,2006,שיווק,network,P2,Network,"VPN לא התחבר, טופל בעדכון לקוח",KB-001,closed
+TCK-1014,2026-12-15 14:34,2002,מכירות,hardware,P2,Desktop Support,"המחשב לא נדלק מאז הבוקר, אין מחשב חלופי",KB-011,open
+TCK-1015,2026-12-15 20:12,2059,משאבי אנוש,hardware,P3,Desktop Support,הסוללה מחזיקה חצי שעה,KB-015,open
+TCK-1016,2026-12-16 02:56,2054,שיווק,network,P3,Network,האינטרנט איטי בחדר הישיבות,KB-004,open
+TCK-1017,2026-12-16 09:00,2010,מכירות,software,P3,App Support,Outlook לא מסנכרן מיילים חדשים,KB-017,open
+TCK-1018,2026-12-16 19:35,2012,הנדסה,software,P4,App Support,צריך התקנה של Power BI,KB-019,open
+TCK-1019,2026-12-16 20:07,2014,שיווק,software,P3,App Support,מסך ההזמנות ב-ERP נטען לאט מאוד,KB-024,open
+TCK-1020,2026-12-17 06:40,2010,מכירות,software,P3,App Support,שוב: לא מתקבלים מיילים באאוטלוק,KB-017,open
+TCK-1021,2026-12-17 09:08,2025,כספים,network,P2,Network,ה-VPN לא מתחבר מהבוקר,KB-001,open
+TCK-1022,2026-12-17 09:16,2001,כספים,network,P2,Network,"לא מצליח להתחבר ל-VPN, מקבל timeout",KB-001,open
+TCK-1023,2026-12-17 09:25,2009,כספים,network,P2,Network,VPN נתקע על 'מתחבר' ואז שגיאה,KB-001,open
+TCK-1024,2026-12-17 09:39,2017,כספים,network,P2,Network,"אין חיבור ל-VPN, אין גישה לקבצי המחלקה",KB-001,open
+TCK-1025,2026-12-17 09:48,2033,כספים,network,P2,Network,שגיאת חיבור ב-VPN מאז שעה 9,KB-001,open
+TCK-1026,2026-12-17 10:00,2049,כספים,network,P2,Network,ה-VPN נפל ולא עולה מחדש,KB-001,open
