@@ -4,10 +4,8 @@
 מריץ את הכלים, עוצר לפני create_ticket, וכותב כרטיס רק אחרי אישור הנציג.
 """
 
-import copy
 import csv
 import inspect
-import itertools
 import json
 from types import SimpleNamespace
 
@@ -22,6 +20,7 @@ except ImportError:
 from agent import core
 from agent.prompts import SYSTEM_PROMPT, format_request
 from data import generate
+from tests.fakes import PROPOSAL, FakeLLM, call, reply, vpn_script
 from tools import it_tools
 
 
@@ -35,52 +34,6 @@ def data_dir(tmp_path, monkeypatch):
 def rows(data_dir):
     with (data_dir / "tickets.csv").open(encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))
-
-
-# ---------- מודל מדומה ----------
-
-_ids = itertools.count(1)
-
-
-def call(name, args):
-    arguments = args if isinstance(args, str) else json.dumps(args, ensure_ascii=False)
-    return SimpleNamespace(id=f"call_{next(_ids)}", type="function",
-                           function=SimpleNamespace(name=name, arguments=arguments))
-
-
-def reply(*calls, content=None):
-    message = SimpleNamespace(content=content, tool_calls=list(calls) or None)
-    return SimpleNamespace(choices=[SimpleNamespace(message=message)])
-
-
-class FakeLLM:
-    """מחליף את OpenAI(): כל קריאה מחזירה את הפריט הבא בתסריט, או זורקת אותו אם הוא חריגה."""
-
-    def __init__(self, *script):
-        self.script = list(script)
-        self.requests = []
-        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
-
-    def _create(self, **kwargs):
-        self.requests.append(copy.deepcopy(kwargs))
-        item = self.script.pop(0) if self.script else reply(content="סיימתי.")
-        if isinstance(item, Exception):
-            raise item
-        return item
-
-
-PROPOSAL = dict(employee_id="2041", category="network", priority="P1", team="Network",
-                summary="VPN לא מתחבר, חלק מתקלה רחבה בכספים", kb_id="KB-001")
-
-
-def vpn_script(proposal=PROPOSAL):
-    """הזרימה מהמסמך: עובד 2041 בכספים, VPN לא מתחבר, תקלה רחבה במחלקה."""
-    return [
-        reply(call("get_employee", {"employee_id": "2041"})),
-        reply(call("search_kb", {"query": "VPN לא מתחבר"})),
-        reply(call("get_open_tickets", {"employee_id": "2041", "category": "network"})),
-        reply(call("create_ticket", proposal), content="תקלה רחבה ב-VPN בכספים. מציע P1 לצוות Network."),
-    ]
 
 
 def assert_history_valid(messages):
@@ -365,6 +318,30 @@ def test_load_config_reports_missing_variables():
 def test_load_config_rejects_unknown_provider():
     with pytest.raises(core.ConfigError, match="openai"):
         core.load_config({"LLM_PROVIDER": "openai", "LLM_MODEL": "m", "LLM_API_KEY": "k"})
+
+
+def test_config_for_uses_the_provider_key():
+    env = {"LLM_PROVIDER": "groq", "LLM_API_KEY": "main-key", "OPENROUTER_API_KEY": "or-key"}
+    assert core.config_for("openrouter", "qwen/qwen3", env).api_key == "or-key"
+    assert core.config_for("groq", "llama", env).api_key == "main-key"  # נופל חזרה ל-LLM_API_KEY
+    assert core.config_for("GROQ", " llama ", {**env, "GROQ_API_KEY": "groq-key"}).api_key == "groq-key"
+
+
+@pytest.mark.parametrize("provider, model, expected", [
+    ("openrouter", "qwen", "OPENROUTER_API_KEY"),
+    ("openai", "gpt", "ספק לא מוכר"),
+    ("groq", " ", "חסר שם מודל"),
+])
+def test_config_for_errors(provider, model, expected):
+    with pytest.raises(core.ConfigError, match=expected):
+        core.config_for(provider, model, {"LLM_PROVIDER": "groq", "LLM_API_KEY": "k"})
+
+
+def test_tokens_are_summed_across_calls():
+    llm = FakeLLM(reply(call("get_employee", {"employee_id": "2041"}), tokens=900),
+                  reply(content="מה בדיוק קרה?", tokens=1000))
+    result = core.Conversation(llm, "fake-model").ask("יש לי בעיה", "2041")
+    assert (result.llm_calls, result.tokens) == (2, 1900)
 
 
 def test_load_config_and_key_is_not_printed():

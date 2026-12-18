@@ -131,12 +131,17 @@ class LLMConfig:
         return PROVIDERS[self.provider]
 
 
-def load_config(env=None) -> LLMConfig:
-    """קורא LLM_PROVIDER, LLM_MODEL ו-LLM_API_KEY מ-.env או ממשתני הסביבה."""
+def _environment(env):
     if env is None:
         from dotenv import load_dotenv
         load_dotenv()
         env = os.environ
+    return env
+
+
+def load_config(env=None) -> LLMConfig:
+    """קורא LLM_PROVIDER, LLM_MODEL ו-LLM_API_KEY מ-.env או ממשתני הסביבה."""
+    env = _environment(env)
     provider = env.get("LLM_PROVIDER", "").strip().lower()
     model = env.get("LLM_MODEL", "").strip()
     api_key = env.get("LLM_API_KEY", "").strip()
@@ -149,8 +154,30 @@ def load_config(env=None) -> LLMConfig:
     return LLMConfig(provider, model, api_key)
 
 
-def make_client(config: LLMConfig) -> OpenAI:
-    return OpenAI(base_url=config.base_url, api_key=config.api_key)
+def config_for(provider: str, model: str, env=None) -> LLMConfig:
+    """הגדרות למודל מסוים, לבחירה בסרגל הצד או להשוואת מודלים בהערכה.
+
+    המפתח נלקח מ-<PROVIDER>_API_KEY (למשל GROQ_API_KEY). אם אין כזה והספק הוא
+    LLM_PROVIDER, נלקח LLM_API_KEY. כך אפשר להחזיק מפתח לכל ספק בלי לשבור את .env הקיים.
+    """
+    env = _environment(env)
+    provider, model = provider.strip().lower(), model.strip()
+    if provider not in PROVIDERS:
+        raise ConfigError(f"ספק לא מוכר: {provider}. מותר: {', '.join(PROVIDERS)}")
+    if not model:
+        raise ConfigError("חסר שם מודל.")
+    key_name = f"{provider.upper()}_API_KEY"
+    api_key = env.get(key_name, "").strip()
+    if not api_key and env.get("LLM_PROVIDER", "").strip().lower() == provider:
+        api_key = env.get("LLM_API_KEY", "").strip()
+    if not api_key:
+        raise ConfigError(f"חסר מפתח לספק {provider}. יש להגדיר {key_name} ב-.env.")
+    return LLMConfig(provider, model, api_key)
+
+
+def make_client(config: LLMConfig, max_retries: int = 2) -> OpenAI:
+    """max_retries: כמה פעמים הספרייה מנסה שוב אחרי 429 או 5xx, עם המתנה שגדלה."""
+    return OpenAI(base_url=config.base_url, api_key=config.api_key, max_retries=max_retries)
 
 
 # ---------- הלולאה ----------
@@ -162,7 +189,8 @@ class AgentResult:
     status: answer | pending_confirmation | created | cancelled | max_steps | rate_limited | error
     trace: כל כלי שנקרא, עם הארגומנטים והתוצאה, להרחבה בממשק ולהערכה.
     proposal: הארגומנטים של create_ticket שממתינים לאישור הנציג.
-    llm_calls: מספר הבקשות למודל בסבב הזה, לחישוב תקציב.
+    llm_calls: מספר הבקשות למודל בסבב הזה, כולל בקשה שנכשלה, לחישוב תקציב.
+    tokens: סך הטוקנים שהספק דיווח עליהם בסבב הזה (0 אם הספק לא מדווח).
     """
     status: str
     text: str
@@ -170,6 +198,7 @@ class AgentResult:
     proposal: dict | None = None
     ticket: dict | None = None
     llm_calls: int = 0
+    tokens: int = 0
 
 
 class Conversation:
@@ -222,33 +251,37 @@ class Conversation:
     # ---------- פנימי ----------
 
     def _run(self, trace: list[dict]) -> AgentResult:
-        calls = 0
+        calls = tokens = 0
+
+        def done(status: str, text: str, **extra) -> AgentResult:
+            return AgentResult(status, text, trace, llm_calls=calls, tokens=tokens, **extra)
+
         while calls < self.max_steps:
+            calls += 1
             try:
                 response = self.client.chat.completions.create(
                     model=self.model, messages=self.messages, tools=TOOLS,
                     tool_choice="auto", temperature=self.temperature)
             except Exception as exc:  # הממשק לעולם לא מציג traceback
-                status, text = _provider_error(exc)
-                return AgentResult(status, text, trace, llm_calls=calls + 1)
-            calls += 1
+                return done(*_provider_error(exc))
+            tokens += _total_tokens(response)
 
             if not getattr(response, "choices", None):  # חלק מהספקים מחזירים שגיאה בתוך תשובה ריקה
-                return AgentResult("error", MESSAGES["provider"], trace, llm_calls=calls)
+                return done("error", MESSAGES["provider"])
             message = response.choices[0].message
             tool_calls = list(message.tool_calls or [])
             self.messages.append(_assistant_message(message, tool_calls))
             if not tool_calls:
-                return AgentResult("answer", (message.content or "").strip(), trace, llm_calls=calls)
+                return done("answer", (message.content or "").strip())
 
             for call in tool_calls:
                 self._handle(call, trace)
             if self.pending:
-                return AgentResult("pending_confirmation", (message.content or "").strip(), trace,
-                                   proposal=dict(self.pending["args"]), llm_calls=calls)
+                return done("pending_confirmation", (message.content or "").strip(),
+                            proposal=dict(self.pending["args"]))
 
         self.messages.append({"role": "assistant", "content": MESSAGES["max_steps"]})
-        return AgentResult("max_steps", MESSAGES["max_steps"], trace, llm_calls=calls)
+        return done("max_steps", MESSAGES["max_steps"])
 
     def _handle(self, call, trace: list[dict]) -> None:
         name = call.function.name
@@ -335,6 +368,14 @@ def _kb_ids() -> set[str]:
         return {a["id"] for a in json.loads(path.read_text(encoding="utf-8"))}
     except (OSError, ValueError, KeyError, TypeError):
         return set()
+
+
+def _total_tokens(response) -> int:
+    usage = getattr(response, "usage", None)
+    try:
+        return int(getattr(usage, "total_tokens", 0) or 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 def _assistant_message(message, tool_calls: list) -> dict:
