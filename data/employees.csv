@@ -1,0 +1,65 @@
+employee_id,name,department,laptop_model,os,warranty_until,vpn_access
+2001,אורי חדד,כספים,Dell Latitude 5440,Windows 11,2027-02-17,true
+2002,נועה חדד,מכירות,MacBook Air M2,macOS 14,2027-08-20,true
+2003,אלון דהן,משאבי אנוש,HP EliteBook 840,Windows 10,2028-06-10,true
+2004,שירה דהן,הנדסה,MacBook Air M2,macOS 14,2026-09-27,true
+2005,רון כץ,תפעול,HP EliteBook 840,Windows 10,2028-03-29,true
+2006,מיכל שפירא,שיווק,MacBook Air M2,macOS 14,2027-06-06,true
+2007,אורי פרידמן,שירות לקוחות,Dell Latitude 5440,Windows 11,2029-06-15,false
+2008,ניר כץ,רכש,Lenovo ThinkPad T14,Windows 11,2028-03-23,true
+2009,דנה ברק,כספים,MacBook Air M2,macOS 14,2028-05-09,true
+2010,עידו אברהם,מכירות,Dell Latitude 5440,Windows 11,2027-05-13,true
+2011,יוסי לוי,משאבי אנוש,HP EliteBook 840,Windows 10,2027-12-30,false
+2012,יוסי כהן,הנדסה,MacBook Air M2,macOS 14,2026-12-06,true
+2013,אורי מזרחי,תפעול,HP EliteBook 840,Windows 10,2029-03-06,false
+2014,רון אברהם,שיווק,Dell Latitude 5440,Windows 11,2027-11-17,true
+2015,רון ברק,שירות לקוחות,Lenovo ThinkPad T14,Windows 11,2025-11-12,false
+2016,רותם פרץ,רכש,Dell Latitude 5440,Windows 11,2028-05-30,false
+2017,נועה רוזן,כספים,HP EliteBook 840,Windows 10,2029-05-16,true
+2018,ענת מזרחי,מכירות,Lenovo ThinkPad T14,Windows 11,2025-09-14,true
+2019,תמר שפירא,משאבי אנוש,Dell Latitude 5440,Windows 11,2026-04-03,true
+2020,עידו ביטון,הנדסה,Lenovo ThinkPad T14,Windows 11,2026-04-08,true
+2021,רון פרידמן,תפעול,Lenovo ThinkPad T14,Windows 11,2029-06-27,true
+2022,מאיה ביטון,שיווק,Lenovo ThinkPad T14,Windows 11,2029-02-27,true
+2023,אלון פרידמן,שירות לקוחות,Lenovo ThinkPad T14,Windows 11,2028-02-28,true
+2024,נועה פרץ,רכש,HP EliteBook 840,Windows 10,2028-06-28,true
+2025,עומר אברהם,כספים,Lenovo ThinkPad T14,Windows 11,2027-12-28,true
+2026,גיא כץ,מכירות,Lenovo ThinkPad T14,Windows 11,2027-01-23,false
+2027,עומר ביטון,משאבי אנוש,Dell Latitude 5440,Windows 11,2029-07-31,false
+2028,רון דהן,הנדסה,HP EliteBook 840,Windows 10,2026-08-08,true
+2029,גיא פרידמן,תפעול,MacBook Air M2,macOS 14,2027-05-31,true
+2030,ליאור ברק,שיווק,MacBook Air M2,macOS 14,2028-05-14,true
+2031,אורי ביטון,שירות לקוחות,Lenovo ThinkPad T14,Windows 11,2026-01-04,true
+2032,ליאור פרץ,רכש,MacBook Air M2,macOS 14,2029-06-18,true
+2033,גיא שפירא,כספים,Dell Latitude 5440,Windows 11,2025-11-30,true
+2034,אלון כהן,מכירות,Dell Latitude 5440,Windows 11,2027-07-29,true
+2035,יוסי פרידמן,משאבי אנוש,Lenovo ThinkPad T14,Windows 11,2027-10-28,true
+2036,מאיה גולן,הנדסה,Dell Latitude 5440,Windows 11,2029-06-16,true
+2037,ניר ביטון,תפעול,Dell Latitude 5440,Windows 11,2026-03-06,true
+2038,מיכל פרץ,שיווק,Dell Latitude 5440,Windows 11,2029-06-03,true
+2039,ליאור רוזן,שירות לקוחות,MacBook Air M2,macOS 14,2027-08-22,true
+2040,דנה גולן,רכש,Dell Latitude 5440,Windows 11,2026-12-06,true
+2041,ניר חדד,כספים,HP EliteBook 840,Windows 10,2029-03-29,true
+2042,יעל כהן,מכירות,MacBook Air M2,macOS 14,2029-02-02,true
+2043,ליאור דהן,משאבי אנוש,MacBook Air M2,macOS 14,2026-07-09,true
+2044,ענת גולן,הנדסה,Dell Latitude 5440,Windows 11,2028-07-24,false
+2045,תמר אזולאי,תפעול,HP EliteBook 840,Windows 10,2026-02-11,true
+2046,דנה דהן,שיווק,Lenovo ThinkPad T14,Windows 11,2026-03-22,false
+2047,יוסי אזולאי,שירות לקוחות,Lenovo ThinkPad T14,Windows 11,2026-11-03,true
+2048,רון שפירא,רכש,Lenovo ThinkPad T14,Windows 11,2029-09-06,true
+2049,אלון רוזן,כספים,Lenovo ThinkPad T14,Windows 11,2027-02-25,true
+2050,אורי אברהם,מכירות,MacBook Air M2,macOS 14,2028-08-16,true
+2051,מאיה פרידמן,משאבי אנוש,HP EliteBook 840,Windows 10,2029-01-18,true
+2052,ליאור אברהם,הנדסה,HP EliteBook 840,Windows 10,2028-12-03,true
+2053,עומר אזולאי,תפעול,MacBook Air M2,macOS 14,2029-02-23,true
+2054,ליאור כץ,שיווק,Dell Latitude 5440,Windows 11,2028-08-14,true
+2055,ליאור לוי,שירות לקוחות,Dell Latitude 5440,Windows 11,2028-06-17,true
+2056,רון מזרחי,רכש,HP EliteBook 840,Windows 10,2029-07-04,true
+2057,אלון לוי,כספים,HP EliteBook 840,Windows 10,2025-10-07,true
+2058,דנה אברהם,מכירות,HP EliteBook 840,Windows 10,2029-04-21,true
+2059,עומר חדד,משאבי אנוש,Dell Latitude 5440,Windows 11,2028-08-05,true
+2060,ניר פרץ,הנדסה,Dell Latitude 5440,Windows 11,2027-06-02,true
+2061,מאיה שפירא,תפעול,Dell Latitude 5440,Windows 11,2027-06-24,true
+2062,אלון פרץ,שיווק,Lenovo ThinkPad T14,Windows 11,2027-08-12,true
+2063,ענת כהן,שירות לקוחות,HP EliteBook 840,Windows 10,2027-09-30,true
+2064,גיא לוי,רכש,Dell Latitude 5440,Windows 11,2026-05-05,true
