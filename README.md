@@ -9,7 +9,8 @@
 | רכיב | קבצים | מצב |
 |---|---|---|
 | נתונים, כלים ובדיקות | `data/`, `tools/`, `tests/` | מוכן |
-| לולאת הסוכן והערכה | `agent/`, `eval/` | בפיתוח |
+| לולאת הסוכן | `agent/` | נבנתה ונבדקה עם מודל מדומה. עוד לא הורצה מול מודל אמיתי |
+| הערכה | `eval/` | בפיתוח |
 | ממשק, דמו חי ועמוד נחיתה | `app.py` | בפיתוח |
 
 ## התקנה
@@ -54,6 +55,32 @@ python -m pytest
 
 - **תקלה רחבה:** `suspected_outages` כולל מחלקה כשלפחות 5 עובדים שונים ממנה פתחו פנייה באותה קטגוריה בתוך שעה. החישוב נעשה בכלי, לא במודל.
 - **אישור אנושי:** `create_ticket` לא יודע אם הנציג אישר. מי שמפעיל אותו חייב לעשות זאת רק אחרי לחיצה על אישור.
+
+## הסוכן
+
+הלולאה נמצאת ב-`agent/core.py`, והפרומפט ב-`agent/prompts.py`. כשהמודל מבקש `create_ticket`, הקוד לא מריץ אותו: הלולאה נעצרת ומחזירה הצעה, והכרטיס נכתב רק כשהממשק קורא ל-`decide(approved=True)`.
+
+```python
+from agent.core import Conversation, ConfigError, load_config, make_client
+
+config = load_config()  # ConfigError עם הודעה בעברית אם חסר משתנה
+conversation = Conversation(make_client(config), config.model)  # אחת לכל שיחה, ב-st.session_state
+
+result = conversation.ask("ה-VPN לא מתחבר מהבוקר", employee_id="2041")
+if result.status == "pending_confirmation":
+    # result.proposal: השדות לכרטיס העריכה. result.trace: כל קריאות הכלים והתוצאות שלהן
+    result = conversation.decide(approved=True, edits={"priority": "P2"})  # או approved=False
+```
+
+| `status` | מה מציגים |
+|---|---|
+| `answer` | תשובה או שאלת הבהרה ב-`text` |
+| `pending_confirmation` | כרטיס עריכה מ-`proposal`, עם כפתורי אישור ודחייה |
+| `created` | הכרטיס שנפתח ב-`ticket` |
+| `cancelled` | ההצעה נדחתה ולא נפתח כרטיס |
+| `rate_limited`, `error`, `max_steps` | ההודעה ב-`text`, כבר בעברית |
+
+הרצה על פנייה אחת מהשורה, בלי לפתוח כרטיס: `python -m agent.core 2041 "ה-VPN לא מתחבר מהבוקר"`.
 
 ## הנתונים
 
