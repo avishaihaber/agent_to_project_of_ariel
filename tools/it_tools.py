@@ -12,6 +12,7 @@ import functools
 import json
 import logging
 import re
+import shutil
 import threading
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -19,7 +20,9 @@ from pathlib import Path
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+SOURCE_DIR = Path(__file__).resolve().parent.parent / "data"  # הקבצים שב-git
+RUNTIME_DIR = SOURCE_DIR.parent / ".runtime"  # עותק העבודה של האפליקציה, לא ב-git
+DATA_DIR = SOURCE_DIR  # התיקייה שהכלים קוראים וכותבים בה
 
 CATEGORIES = ("network", "hardware", "software", "access", "security")
 TEAMS = ("Network", "Desktop Support", "App Support", "IAM", "Security")
@@ -41,6 +44,24 @@ GENERIC_PHRASES = re.compile(r"\bלא עובד(?:ת|ים|ות)?\b")
 
 _write_lock = threading.Lock()
 _log = logging.getLogger(__name__)
+
+
+def use_working_copy(reset: bool = False) -> None:
+    """מעביר את הכלים לעותק של הנתונים, כדי שהאפליקציה לא תשנה את tickets.csv שב-git.
+
+    האפליקציה קוראת לפונקציה בתחילת הריצה. אפשר לקרוא לה שוב ושוב (Streamlit מריץ את
+    הסקריפט מחדש בכל פעולה): כרטיסים שנפתחו נשמרים. reset=True מחזיר את התור למצב המקורי.
+    """
+    global DATA_DIR
+    with _write_lock:
+        if DATA_DIR == RUNTIME_DIR and not reset:
+            return
+        RUNTIME_DIR.mkdir(exist_ok=True)
+        for name in ("kb_articles.json", "employees.csv"):
+            shutil.copyfile(SOURCE_DIR / name, RUNTIME_DIR / name)
+        if reset or not (RUNTIME_DIR / "tickets.csv").exists():
+            shutil.copyfile(SOURCE_DIR / "tickets.csv", RUNTIME_DIR / "tickets.csv")
+        DATA_DIR = RUNTIME_DIR
 
 
 def _safe(tool):
