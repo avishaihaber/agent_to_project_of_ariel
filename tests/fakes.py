@@ -38,7 +38,8 @@ class FakeLLM:
 
 
 PROPOSAL = dict(employee_id="2041", category="network", priority="P1", team="Network",
-                summary="VPN לא מתחבר, חלק מתקלה רחבה בכספים", kb_id="KB-001")
+                summary="VPN לא מתחבר, חלק מתקלה רחבה בכספים", kb_id="KB-001",
+                reason="6 עובדים בכספים דיווחו על VPN בשעה האחרונה, ולכן P1. צעד ראשון לפי KB-001: לנתק ולהתחבר מחדש.")
 
 
 def vpn_script(proposal=PROPOSAL):

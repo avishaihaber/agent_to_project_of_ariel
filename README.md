@@ -61,6 +61,8 @@ python -m pytest
 
 הלולאה נמצאת ב-`agent/core.py`, והפרומפט ב-`agent/prompts.py`. כשהמודל מבקש `create_ticket`, הקוד לא מריץ אותו: הלולאה נעצרת ומחזירה הצעה, והכרטיס נכתב רק כשהממשק קורא ל-`decide(approved=True)`.
 
+בהצעה יש שדה נוסף, `reason`: הנימוק של הסוכן לנציג. הוא מוצג בממשק ולא נכתב לכרטיס. כל שינוי בפרומפט נרשם ב-`docs/ai_log.md`.
+
 ```python
 from agent.core import Conversation, ConfigError, load_config, make_client
 
@@ -69,7 +71,8 @@ conversation = Conversation(make_client(config), config.model)  # אחת לכל 
 
 result = conversation.ask("ה-VPN לא מתחבר מהבוקר", employee_id="2041")
 if result.status == "pending_confirmation":
-    # result.proposal: השדות לכרטיס העריכה. result.trace: כל קריאות הכלים והתוצאות שלהן
+    # result.text: ההסבר לנציג. result.proposal: השדות לכרטיס העריכה, כולל reason
+    # result.trace: כל קריאות הכלים והתוצאות שלהן
     result = conversation.decide(approved=True, edits={"priority": "P2"})  # או approved=False
 ```
 
@@ -79,7 +82,7 @@ if result.status == "pending_confirmation":
 | `pending_confirmation` | כרטיס עריכה מ-`proposal`, עם כפתורי אישור ודחייה |
 | `created` | הכרטיס שנפתח ב-`ticket` |
 | `cancelled` | ההצעה נדחתה ולא נפתח כרטיס |
-| `rate_limited`, `error`, `max_steps` | ההודעה ב-`text`, כבר בעברית |
+| `rate_limited`, `error`, `max_steps`, `empty` | ההודעה ב-`text`, כבר בעברית (`empty`: המודל החזיר תשובה ריקה) |
 
 הרצה על פנייה אחת מהשורה, בלי לפתוח כרטיס: `python -m agent.core 2041 "ה-VPN לא מתחבר מהבוקר"`.
 

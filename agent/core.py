@@ -90,10 +90,15 @@ TOOLS = [
                 "category": {"type": "string", "enum": list(it_tools.CATEGORIES)},
                 "priority": {"type": "string", "enum": list(it_tools.PRIORITIES)},
                 "team": {"type": "string", "enum": list(it_tools.TEAMS)},
-                "summary": {"type": "string", "description": "One-line summary in Hebrew"},
+                "summary": {"type": "string",
+                            "description": "One line in Hebrew: the employee's problem as they reported it"},
                 "kb_id": {"type": "string", "description": "ID of the matching KB article, for example KB-001"},
+                "reason": {"type": "string",
+                           "description": ("2 to 4 sentences in Hebrew for the representative: what the problem is, "
+                                           "the first step from the article, and why this priority. Shown in the "
+                                           "app, not saved in the ticket")},
             },
-            "required": ["employee_id", "category", "priority", "team", "summary"],
+            "required": ["employee_id", "category", "priority", "team", "summary", "reason"],
         },
     }},
 ]
@@ -109,6 +114,7 @@ MESSAGES = {
     "max_steps": "הסוכן לא סיים בתוך מספר הצעדים המותר. כדאי לנסח את הפנייה מחדש.",
     "no_pending": "אין הצעה לכרטיס שממתינה לאישור.",
     "cancelled": "ההצעה לא אושרה, ולא נפתח כרטיס.",
+    "empty": "המודל החזיר תשובה ריקה. כדאי לנסות שוב או לבחור מודל אחר.",
 }
 
 _log = logging.getLogger(__name__)
@@ -186,7 +192,8 @@ def make_client(config: LLMConfig, max_retries: int = 2) -> OpenAI:
 class AgentResult:
     """תוצאה של סבב אחד מול הסוכן.
 
-    status: answer | pending_confirmation | created | cancelled | max_steps | rate_limited | error
+    status: answer | pending_confirmation | created | cancelled | max_steps | empty | rate_limited | error
+    text: מה שמציגים לנציג. בהצעה: ההסבר של המודל, או שדה reason כשההודעה עצמה ריקה.
     trace: כל כלי שנקרא, עם הארגומנטים והתוצאה, להרחבה בממשק ולהערכה.
     proposal: הארגומנטים של create_ticket שממתינים לאישור הנציג.
     llm_calls: מספר הבקשות למודל בסבב הזה, כולל בקשה שנכשלה, לחישוב תקציב.
@@ -239,7 +246,7 @@ class Conversation:
                                 MESSAGES["cancelled"], trace, args)
             return AgentResult("cancelled", MESSAGES["cancelled"], trace)
 
-        result = it_tools.create_ticket(**args)
+        result = it_tools.create_ticket(**{k: v for k, v in args.items() if k not in DISPLAY_ONLY})
         if "error" in result:
             # ההצעה נשארת פתוחה, כדי שהנציג יוכל לתקן ולאשר שוב
             trace.append({"tool": WRITE_TOOL, "args": args, "result": result})
@@ -273,14 +280,18 @@ class Conversation:
             message = response.choices[0].message
             tool_calls = list(message.tool_calls or [])
             self.messages.append(_assistant_message(message, tool_calls))
+            text = (message.content or "").strip()
             if not tool_calls:
-                return done("answer", (message.content or "").strip())
+                if not text:  # בלי כלי ובלי טקסט אין לנציג מה לעשות, וזו לא תשובה
+                    return done("empty", MESSAGES["empty"])
+                return done("answer", text)
 
             for call in tool_calls:
                 self._handle(call, trace)
             if self.pending:
-                return done("pending_confirmation", (message.content or "").strip(),
-                            proposal=dict(self.pending["args"]))
+                proposal = dict(self.pending["args"])
+                return done("pending_confirmation", text or proposal.get("reason") or _describe(proposal),
+                            proposal=proposal)
 
         self.messages.append({"role": "assistant", "content": MESSAGES["max_steps"]})
         return done("max_steps", MESSAGES["max_steps"])
@@ -334,7 +345,9 @@ def _parse_args(raw) -> tuple[dict, str | None]:
     return args, None
 
 
-PROPOSAL_FIELDS = ("employee_id", "category", "priority", "team", "summary", "kb_id")
+# reason מוצג לנציג ולא נכתב לכרטיס, ולכן הוא לא עובר ל-it_tools.create_ticket
+DISPLAY_ONLY = ("reason",)
+PROPOSAL_FIELDS = ("employee_id", "category", "priority", "team", "summary", "kb_id", *DISPLAY_ONLY)
 
 
 def _check_proposal(args: dict) -> tuple[dict, str | None]:
@@ -348,8 +361,9 @@ def _check_proposal(args: dict) -> tuple[dict, str | None]:
     clean = {k: " ".join(str(args[k]).split()) for k in PROPOSAL_FIELDS if args.get(k) is not None}
     clean["category"] = clean.get("category", "").lower()
     clean["priority"] = clean.get("priority", "").upper()
-    if not clean.get("kb_id"):
-        clean.pop("kb_id", None)
+    for optional in ("kb_id", "reason"):  # reason חובה בסכמה, אבל הצעה בלעדיו עדיין שימושית לנציג
+        if not clean.get(optional):
+            clean.pop(optional, None)
 
     for name, allowed in (("category", it_tools.CATEGORIES), ("priority", it_tools.PRIORITIES), ("team", it_tools.TEAMS)):
         if clean.get(name) not in allowed:
@@ -362,6 +376,12 @@ def _check_proposal(args: dict) -> tuple[dict, str | None]:
     if "kb_id" in clean and clean["kb_id"] not in _kb_ids():
         return args, f"Unknown kb_id: {clean['kb_id']}. Use an id returned by search_kb, or leave it empty."
     return clean, None
+
+
+def _describe(proposal: dict) -> str:
+    """הסבר מינימלי כשהמודל לא כתב הסבר ולא מילא reason."""
+    return (f"הצעה לכרטיס: {proposal['category']}, צוות {proposal['team']}, עדיפות {proposal['priority']}. "
+            f"{proposal['summary']}")
 
 
 def _kb_ids() -> set[str]:

@@ -52,6 +52,7 @@ FINISHED = ("answer", "pending_confirmation")
 FAILURES = {
     "provider_error": "שגיאת ספק (מגבלת קריאות, מפתח, רשת). לא כשל של המודל; --resume מריץ שוב",
     "max_steps": "הסוכן לא סיים בתוך מספר הצעדים המותר",
+    "empty_answer": "המודל סיים בלי טקסט ובלי קריאה לכלי",
     "no_proposal": "היה צריך להציע כרטיס, והסוכן ענה או שאל במקום",
     "wrong_category": "הוצע כרטיס בקטגוריה שגויה",
     "wrong_team": "הקטגוריה נכונה, הצוות שגוי",
@@ -94,7 +95,7 @@ def score(case: dict, result: core.AgentResult) -> dict:
     expected = case["expected"]
     out = {"correct": False, "failure": None, "kb_match": None, "summary_ok": None}
     if result.status not in FINISHED:  # ריצה שלא הסתיימה לא נכונה בשום סוג פנייה
-        out["failure"] = "max_steps" if result.status == "max_steps" else "provider_error"
+        out["failure"] = {"max_steps": "max_steps", "empty": "empty_answer"}.get(result.status, "provider_error")
         return out
 
     proposed = result.status == "pending_confirmation"

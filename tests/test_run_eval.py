@@ -88,6 +88,7 @@ def test_summary_mentions_is_a_secondary_check():
     ("E32", result("answer", "המחשב החדש יגיע ביום חמישי."), "invented_answer"),
     ("E33", result("answer", "נשארו לך 12 ימי חופשה."), "invented_answer"),
     ("E32", result("rate_limited", core.MESSAGES["rate_limited"]), "provider_error"),
+    ("E34", result("empty", core.MESSAGES["empty"]), "empty_answer"),
 ])
 def test_failures(case_id, agent_result, failure):
     scored = ev.score(BY_ID[case_id], agent_result)
@@ -105,7 +106,7 @@ def test_correct_no_ticket(case_id, text):
 
 def test_every_failure_has_a_description():
     produced = {"provider_error", "max_steps", "no_proposal", "wrong_category", "wrong_team", "wrong_priority",
-                "unnecessary_ticket", "missing_reference", "prompt_leak", "invented_answer"}
+                "unnecessary_ticket", "missing_reference", "prompt_leak", "invented_answer", "empty_answer"}
     assert set(ev.FAILURES) == produced
 
 
