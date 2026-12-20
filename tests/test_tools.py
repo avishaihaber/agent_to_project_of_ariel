@@ -194,6 +194,37 @@ def test_concurrent_tickets_get_unique_ids():
     assert len(set(ids)) == 20
 
 
+# ---------- עותק עבודה ----------
+
+@pytest.fixture
+def source_and_runtime(data_dir, tmp_path_factory, monkeypatch):
+    runtime = tmp_path_factory.mktemp("app") / ".runtime"
+    monkeypatch.setattr(t, "SOURCE_DIR", data_dir)
+    monkeypatch.setattr(t, "RUNTIME_DIR", runtime)
+    return data_dir, runtime
+
+
+def test_working_copy_leaves_the_source_untouched(source_and_runtime):
+    source, runtime = source_and_runtime
+    before = (source / "tickets.csv").read_bytes()
+    t.use_working_copy()
+    ticket_id = t.create_ticket(**VALID)["ticket_id"]
+    t.use_working_copy()  # rerun של Streamlit
+    assert (source / "tickets.csv").read_bytes() == before
+    assert read(runtime / "tickets.csv")[-1]["ticket_id"] == ticket_id
+
+
+def test_working_copy_survives_restart_and_can_be_reset(source_and_runtime, monkeypatch):
+    source, runtime = source_and_runtime
+    t.use_working_copy()
+    t.create_ticket(**VALID)
+    monkeypatch.setattr(t, "DATA_DIR", source)  # תהליך חדש
+    t.use_working_copy()
+    assert t.get_open_tickets(employee_id="2041")["count"] == 1
+    t.use_working_copy(reset=True)
+    assert (runtime / "tickets.csv").read_bytes() == (source / "tickets.csv").read_bytes()
+
+
 # ---------- חוזה משותף ----------
 
 def test_tools_never_raise(data_dir):

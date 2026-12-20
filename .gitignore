@@ -3,6 +3,9 @@
 .streamlit/secrets.toml
 
 # Python
+# App working copy of the data
+.runtime/
+
 .venv/
 venv/
 __pycache__/
