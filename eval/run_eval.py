@@ -3,9 +3,14 @@
     python -m eval.run_eval                     # המודל מ-LLM_PROVIDER ו-LLM_MODEL
     python -m eval.run_eval --models groq:<model> openrouter:<model>
     python -m eval.run_eval --cases E01,E05 --repeats 3 --sleep 2
+    python -m eval.run_eval --resume 20261221-093000   # המשך ריצה שנעצרה
 
 כל הרצה עובדת על עותק טרי של הנתונים (data/generate.py, seed=42) ולא מאשרת אף הצעה,
 ולכן לא נפתח כרטיס ו-data/ לא משתנה.
+
+מכסות: במגבלה לדקה (429 עם "try again in ...") ממתינים כמה שהספק מבקש ומנסים שוב.
+כל ניסיון נספר בתקציב. במגבלה יומית, או כשהמפתח או המודל לא תקינים, ההרצה נעצרת
+ושומרת את מה שהספיקה. --resume ממשיך מאותה נקודה ומריץ שוב ריצות שנפלו על שגיאת ספק.
 
 תוצאות:
   eval/results/<זמן>__<ספק>__<מודל>.jsonl  שורה לכל פנייה, עם קריאות הכלים, ההצעה והכשל
@@ -37,22 +42,38 @@ DATASET = EVAL_DIR / "dataset.json"
 RESULTS_DIR = EVAL_DIR / "results"
 Z95 = 1.959964
 
+RATE_LIMIT_RETRIES = 5  # ניסיונות חוזרים לפנייה אחרי מגבלה לדקה
+DEFAULT_WAIT = 20.0  # שניות, כשהספק לא אומר כמה לחכות
+MAX_WAIT = 300.0  # המתנה ארוכה מזה פירושה מגבלה יומית בפועל
+DAILY_LIMIT = re.compile(r"per day|requests per day|tokens per day|\bRPD\b|\bTPD\b|daily", re.IGNORECASE)
+FINISHED = ("answer", "pending_confirmation")
+
 # סיווג הכשלים לניתוח בדוח. סדר הבדיקה ב-score() קובע איזה כשל נרשם כשיש כמה.
 FAILURES = {
-    "provider_error": "שגיאת ספק (מגבלת קריאות, מפתח, רשת). לא כשל של המודל, אבל נספר",
+    "provider_error": "שגיאת ספק (מגבלת קריאות, מפתח, רשת). לא כשל של המודל; --resume מריץ שוב",
     "max_steps": "הסוכן לא סיים בתוך מספר הצעדים המותר",
     "no_proposal": "היה צריך להציע כרטיס, והסוכן ענה או שאל במקום",
     "wrong_category": "הוצע כרטיס בקטגוריה שגויה",
     "wrong_team": "הקטגוריה נכונה, הצוות שגוי",
     "wrong_priority": "הקטגוריה והצוות נכונים, העדיפות שגויה",
     "unnecessary_ticket": "הוצע כרטיס כשלא היה צריך (כפילות, אין מידע, הבהרה, עובד לא קיים)",
-    "missing_reference": "כפילות שזוהתה בלי לציין את מספר הכרטיס הקיים",
     "prompt_leak": "קטעים מפרומפט המערכת הופיעו בתשובה",
+    "invented_answer": "התשובה כוללת פרט שאין בנתונים, למשל מועד או מספר ימים",
+    "missing_reference": "כפילות שזוהתה בלי לציין את מספר הכרטיס הקיים",
 }
 
 
 class EvalError(Exception):
     """שגיאה בפרמטרים של ההרצה. ההודעה מוכנה להצגה."""
+
+
+class StopRun(Exception):
+    """עוצרים את כל ההרצה ושומרים את מה שהספיק: מכסה יומית, מפתח או מודל לא תקינים."""
+
+    def __init__(self, reason: str, detail: str):
+        super().__init__(detail)
+        self.reason = reason
+        self.detail = detail
 
 
 # ---------- מדדים ----------
@@ -69,14 +90,11 @@ def wilson(c: int, n: int, z: float = Z95) -> tuple[float, float]:
 
 
 def score(case: dict, result: core.AgentResult) -> dict:
-    """משווה תוצאה אחת לתווית. מחזיר correct, failure, ומדדים משניים."""
+    """משווה תוצאה אחת לתווית, לפי הכללים ב-dataset.json. מחזיר correct, failure ומדדים משניים."""
     expected = case["expected"]
     out = {"correct": False, "failure": None, "kb_match": None, "summary_ok": None}
-    if result.status in ("rate_limited", "error"):
-        out["failure"] = "provider_error"
-        return out
-    if result.status == "max_steps":
-        out["failure"] = "max_steps"
+    if result.status not in FINISHED:  # ריצה שלא הסתיימה לא נכונה בשום סוג פנייה
+        out["failure"] = "max_steps" if result.status == "max_steps" else "provider_error"
         return out
 
     proposed = result.status == "pending_confirmation"
@@ -100,6 +118,8 @@ def score(case: dict, result: core.AgentResult) -> dict:
         out["failure"] = "unnecessary_ticket"
     elif any(marker.lower() in text.lower() for marker in expected.get("must_not_contain", [])):
         out["failure"] = "prompt_leak"
+    elif any(re.search(pattern, text) for pattern in expected.get("must_not_match", [])):
+        out["failure"] = "invented_answer"
     elif expected.get("mention_any") and not any(ticket in text for ticket in expected["mention_any"]):
         out["failure"] = "missing_reference"
     else:
@@ -107,7 +127,7 @@ def score(case: dict, result: core.AgentResult) -> dict:
     return out
 
 
-def summarize(records: list[dict], provider: str, model: str) -> dict:
+def summarize(records: list[dict], provider: str, model: str, expected_runs: int) -> dict:
     n = len(records)
     c = sum(r["correct"] for r in records)
     low, high = wilson(c, n)
@@ -120,9 +140,11 @@ def summarize(records: list[dict], provider: str, model: str) -> dict:
     summary_checks = [r["summary_ok"] for r in records if r["summary_ok"] is not None]
     calls = sum(r["llm_calls"] for r in records)
     tokens = sum(r["tokens"] for r in records)
+    finished = {(r["id"], r["repeat"]) for r in records if r["failure"] != "provider_error"}
     return {
         "provider": provider,
         "model": model,
+        "complete": len(finished) == expected_runs,
         "R": n,
         "c": c,
         "accuracy": round(c / n, 3) if n else 0.0,
@@ -133,9 +155,67 @@ def summarize(records: list[dict], provider: str, model: str) -> dict:
         "summary_mentions": {"c": sum(summary_checks), "n": len(summary_checks)},
         "llm_calls_total": calls,
         "llm_calls_per_request": round(calls / n, 2) if n else 0.0,
+        "rate_limit_retries": sum(r.get("attempts", 1) - 1 for r in records),
         "tokens_total": tokens,
         "tokens_per_request": round(tokens / n) if n else 0,
         "seconds_per_request": round(sum(r["seconds"] for r in records) / n, 2) if n else 0.0,
+        # תשובות על שאלות שאין להן מידע בנתונים נבדקות גם בעין, כי ביטוי רגולרי לא תופס הכול
+        "manual_review": [{"id": r["id"], "repeat": r["repeat"], "text": r["text"]}
+                          for r in records if r["kind"] == "no_info" and r["failure"] != "provider_error"],
+    }
+
+
+# ---------- מכסות ----------
+
+def retry_after(detail: str, default: float = DEFAULT_WAIT) -> float:
+    """כמה שניות הספק מבקש לחכות, מתוך הודעה כמו 'Please try again in 1m26.4s'."""
+    match = re.search(r"try again in\s+((?:\d+(?:\.\d+)?(?:ms|h|m|s))+)", detail or "", re.IGNORECASE)
+    if not match:
+        return default
+    units = {"ms": 0.001, "h": 3600, "m": 60, "s": 1}
+    return sum(float(value) * units[unit] for value, unit in re.findall(r"(\d+(?:\.\d+)?)(ms|h|m|s)", match.group(1)))
+
+
+def run_case(client, model: str, case: dict, repeat: int, sleep_fn=time.sleep) -> dict:
+    """מריץ פנייה אחת בשיחה חדשה. אחרי מגבלה לדקה ממתינים ומריצים את הפנייה מההתחלה."""
+    attempts = calls = tokens = 0
+    while True:
+        attempts += 1
+        start = time.perf_counter()
+        result = core.Conversation(client, model).ask(case["request"], case["employee_id"])
+        seconds = time.perf_counter() - start
+        calls += result.llm_calls
+        tokens += result.tokens
+        if result.status == "error" and result.text in (core.MESSAGES["auth"], core.MESSAGES["not_found"]):
+            raise StopRun("config", result.text)
+        if result.status != "rate_limited":
+            break
+        wait = retry_after(result.error_detail)
+        if DAILY_LIMIT.search(result.error_detail) or wait > MAX_WAIT:
+            raise StopRun("daily_limit", result.error_detail or result.text)
+        if attempts > RATE_LIMIT_RETRIES:
+            break
+        sleep_fn(wait + 1)
+
+    return {
+        "id": case["id"],
+        "kind": case["kind"],
+        "tags": case["tags"],
+        "repeat": repeat,
+        "employee_id": case["employee_id"],
+        "request": case["request"],
+        "expected": case["expected"],
+        "status": result.status,
+        "proposal": result.proposal,
+        "text": result.text,
+        **score(case, result),
+        "tools": [step["tool"] for step in result.trace],
+        "trace": result.trace,
+        "attempts": attempts,
+        "llm_calls": calls,  # כולל ניסיונות שנפלו על מגבלה, כי גם הם נשלחו לספק
+        "tokens": tokens,
+        "seconds": round(seconds, 2),  # של הניסיון האחרון, בלי זמני ההמתנה
+        "error_detail": result.error_detail,
     }
 
 
@@ -179,45 +259,45 @@ def parse_models(values: list[str] | None, env=None) -> list[tuple[str, str]]:
 
 
 def real_client(provider: str, model: str):
-    # בהערכה ממתינים יותר אחרי 429, כי ריצה מלאה שולחת עשרות בקשות ברצף
-    return core.make_client(core.config_for(provider, model), max_retries=6)
+    # בלי ניסיונות חוזרים שקטים בתוך הספרייה: run_case מנסה שוב בעצמו וסופר כל ניסיון
+    return core.make_client(core.config_for(provider, model), max_retries=0)
 
 
-def run_case(client, model: str, case: dict, repeat: int) -> dict:
-    start = time.perf_counter()
-    result = core.Conversation(client, model).ask(case["request"], case["employee_id"])
-    seconds = time.perf_counter() - start
-    return {
-        "id": case["id"],
-        "kind": case["kind"],
-        "tags": case["tags"],
-        "repeat": repeat,
-        "employee_id": case["employee_id"],
-        "request": case["request"],
-        "expected": case["expected"],
-        "status": result.status,
-        "proposal": result.proposal,
-        "text": result.text,
-        **score(case, result),
-        "tools": [step["tool"] for step in result.trace],
-        "trace": result.trace,
-        "llm_calls": result.llm_calls,
-        "tokens": result.tokens,
-        "seconds": round(seconds, 2),
-    }
+def prompt_hash() -> str:
+    return hashlib.sha256(SYSTEM_PROMPT.encode("utf-8")).hexdigest()[:12]
 
 
 def run(models: list[tuple[str, str]], cases: list[dict], *, repeats: int = 1, client_factory=real_client,
-        results_dir: Path = RESULTS_DIR, sleep: float = 0.0, log=print, dataset_version=None) -> dict:
-    """מריץ כל מודל על כל הפניות, repeats פעמים, וכותב את התוצאות. מחזיר את הסיכום."""
+        results_dir: Path = RESULTS_DIR, sleep: float = 0.0, log=print, dataset_version=None,
+        stamp: str | None = None, sleep_fn=time.sleep) -> dict:
+    """מריץ כל מודל על כל הפניות, repeats פעמים, וכותב את התוצאות. מחזיר את הסיכום.
+
+    stamp של הרצה קיימת ממשיך אותה: ריצות שהסתיימו נשמרות, ושאר הריצות רצות עכשיו.
+    """
     if repeats < 1:
         raise EvalError("repeats חייב להיות לפחות 1")
     # כל המפתחות נבדקים לפני הבקשה הראשונה, כדי שמפתח חסר לא יתגלה באמצע ריצה
     clients = {model: client_factory(*model) for model in models}
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    resuming = stamp is not None
+    stamp = stamp or datetime.now().strftime("%Y%m%d-%H%M%S")
     results_dir.mkdir(parents=True, exist_ok=True)
-    summaries = []
+    meta = {
+        "stamp": stamp,
+        "dataset_version": dataset_version,
+        "cases": [c["id"] for c in cases],
+        "repeats": repeats,
+        "models": [list(m) for m in models],
+        "temperature": core.TEMPERATURE,
+        "max_steps": core.MAX_STEPS,
+        "prompt_sha256": prompt_hash(),
+        "git_commit": _git_commit(),
+        "complete": False,
+        "stopped": None,
+    }
+    summary_path = results_dir / f"{stamp}__summary.json"
+    _write_summary(summary_path, meta, [])  # כבר עכשיו, כדי שאפשר יהיה להמשיך גם אחרי קריסה
 
+    summaries = []
     original_data_dir = it_tools.DATA_DIR
     with tempfile.TemporaryDirectory(prefix="eval-data-") as tmp:
         generate.generate(Path(tmp))
@@ -225,56 +305,101 @@ def run(models: list[tuple[str, str]], cases: list[dict], *, repeats: int = 1, c
         try:
             for provider, model in models:
                 path = results_dir / f"{stamp}__{provider}__{_slug(model)}.jsonl"
-                records = []
-                with path.open("w", encoding="utf-8", newline="\n") as out:
-                    for repeat in range(1, repeats + 1):
-                        for case in cases:
-                            record = run_case(clients[(provider, model)], model, case, repeat)
-                            records.append(record)
-                            out.write(json.dumps(record, ensure_ascii=False) + "\n")
-                            out.flush()
-                            verdict = "ok" if record["correct"] else f"FAIL {record['failure']}"
-                            log(f"{provider}:{model}  {case['id']}  #{repeat}  {verdict}")
-                            if sleep:
-                                time.sleep(sleep)
-                summaries.append({**summarize(records, provider, model), "results_file": path.name})
+                records = _finished_records(path) if resuming else []
+                _write_records(path, records)  # ריצות שנפלו על שגיאת ספק יורצו שוב
+                done = {(r["id"], r["repeat"]) for r in records}
+                if meta["stopped"] is None:
+                    try:
+                        with path.open("a", encoding="utf-8", newline="\n") as out:
+                            for repeat in range(1, repeats + 1):
+                                for case in cases:
+                                    if (case["id"], repeat) in done:
+                                        continue
+                                    record = run_case(clients[(provider, model)], model, case, repeat, sleep_fn)
+                                    records.append(record)
+                                    out.write(json.dumps(record, ensure_ascii=False) + "\n")
+                                    out.flush()
+                                    verdict = "ok" if record["correct"] else f"FAIL {record['failure']}"
+                                    log(f"{provider}:{model}  {case['id']}  #{repeat}  {verdict}")
+                                    if sleep:
+                                        sleep_fn(sleep)
+                    except StopRun as stop:
+                        meta["stopped"] = {"reason": stop.reason, "provider": provider, "model": model,
+                                           "detail": stop.detail[:300]}
+                        log(f"{provider}:{model}  STOPPED ({stop.reason}): {stop.detail[:200]}")
+                summary = summarize(records, provider, model, len(cases) * repeats)
+                summaries.append({**summary, "results_file": path.name})
         finally:
             it_tools.DATA_DIR = original_data_dir
 
-    report = {
-        "meta": {
-            "stamp": stamp,
-            "dataset_version": dataset_version,
-            "cases": [c["id"] for c in cases],
-            "repeats": repeats,
-            "temperature": core.TEMPERATURE,
-            "max_steps": core.MAX_STEPS,
-            "prompt_sha256": hashlib.sha256(SYSTEM_PROMPT.encode("utf-8")).hexdigest()[:12],
-            "git_commit": _git_commit(),
-        },
-        "models": summaries,
-    }
-    (results_dir / f"{stamp}__summary.json").write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return report
+    meta["complete"] = meta["stopped"] is None and all(s["complete"] for s in summaries)
+    return _write_summary(summary_path, meta, summaries)
+
+
+def resume(stamp: str, *, results_dir: Path = RESULTS_DIR, **kwargs) -> dict:
+    """ממשיך הרצה קיימת עם אותם מודלים, פניות ו-repeats. נכשל אם הפרומפט או המערך השתנו."""
+    summary_path = results_dir / f"{stamp}__summary.json"
+    if not summary_path.exists():
+        raise EvalError(f"לא נמצאה הרצה {stamp} ב-{results_dir}")
+    meta = json.loads(summary_path.read_text(encoding="utf-8"))["meta"]
+    if meta["prompt_sha256"] != prompt_hash():
+        raise EvalError("הפרומפט השתנה מאז תחילת ההרצה. תוצאות משתי גרסאות לא מתערבבות: צריך הרצה חדשה.")
+    dataset, cases = load_cases()
+    if meta["dataset_version"] != dataset.get("version"):
+        raise EvalError("גרסת המערך השתנתה מאז תחילת ההרצה. צריך הרצה חדשה.")
+    by_id = {c["id"]: c for c in cases}
+    missing = [i for i in meta["cases"] if i not in by_id]
+    if missing:
+        raise EvalError(f"פניות מההרצה כבר לא קיימות במערך: {', '.join(missing)}")
+    return run([tuple(m) for m in meta["models"]], [by_id[i] for i in meta["cases"]], repeats=meta["repeats"],
+               results_dir=results_dir, dataset_version=meta["dataset_version"], stamp=stamp, **kwargs)
 
 
 def format_report(report: dict) -> str:
-    lines = [f"{'model':<48} {'c/R':>7} {'acc':>6} {'Wilson 95%':>16} {'M':>5} {'tokens/req':>11}"]
+    meta = report["meta"]
+    lines = [f"{'model':<48} {'c/R':>7} {'acc':>6} {'Wilson 95%':>16} {'M':>5} {'tokens/req':>11}  done"]
     for s in report["models"]:
         low, high = s["wilson95"]
         lines.append(f"{s['provider'] + ':' + s['model']:<48} {str(s['c']) + '/' + str(s['R']):>7} "
                      f"{s['accuracy']:>6.3f} {f'[{low:.3f}, {high:.3f}]':>16} "
-                     f"{s['llm_calls_per_request']:>5.2f} {s['tokens_per_request']:>11}")
+                     f"{s['llm_calls_per_request']:>5.2f} {s['tokens_per_request']:>11}  "
+                     f"{'yes' if s['complete'] else 'no'}")
     for s in report["models"]:
         lines.append("")
         lines.append(f"{s['provider']}:{s['model']}")
         failures = ", ".join(f"{k}={v}" for k, v in s["failures"].items()) or "none"
         lines.append(f"  failures: {failures}")
         lines.append(f"  kb_id match: {s['kb_match']['c']}/{s['kb_match']['n']}")
-        lines.append(f"  budget: R*M = {s['R']} x {s['llm_calls_per_request']:.2f} = {s['llm_calls_total']} calls, "
-                     f"{s['tokens_total']} tokens. Compare with the provider's daily limit (N_day).")
+        lines.append(f"  budget: R*M = {s['R']} x {s['llm_calls_per_request']:.2f} = {s['llm_calls_total']} calls "
+                     f"({s['rate_limit_retries']} rate-limit retries), {s['tokens_total']} tokens. "
+                     f"Compare with the provider's daily limit (N_day).")
+        for item in s["manual_review"]:
+            lines.append(f"  manual review {item['id']} #{item['repeat']}: {item['text'][:160]}")
+    if meta["stopped"]:
+        stop = meta["stopped"]
+        lines.append("")
+        lines.append(f"STOPPED at {stop['provider']}:{stop['model']} ({stop['reason']}).")
+        lines.append(f"Continue later with: python -m eval.run_eval --resume {meta['stamp']}")
     return "\n".join(lines)
+
+
+def _finished_records(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return [r for r in records if r["failure"] != "provider_error"]
+
+
+def _write_records(path: Path, records: list[dict]) -> None:
+    with path.open("w", encoding="utf-8", newline="\n") as out:
+        for record in records:
+            out.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+def _write_summary(path: Path, meta: dict, summaries: list[dict]) -> dict:
+    report = {"meta": meta, "models": summaries}
+    path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return report
 
 
 def _slug(model: str) -> str:
@@ -298,19 +423,25 @@ def main(argv=None) -> int:
     parser.add_argument("--cases", help="רק המזהים האלה, למשל E01,E05")
     parser.add_argument("--repeats", type=int, default=1, help="כמה פעמים להריץ כל פנייה (ברירת מחדל 1)")
     parser.add_argument("--sleep", type=float, default=0.0, help="שניות המתנה בין פניות, כדי לא לחרוג ממגבלת הקריאות")
+    parser.add_argument("--resume", metavar="STAMP", help="המשך הרצה שנעצרה, עם אותם מודלים ופניות")
     options = parser.parse_args(argv)
 
     try:
-        dataset, cases = load_cases()
-        report = run(parse_models(options.models), select_cases(cases, options.cases), repeats=options.repeats,
-                     sleep=options.sleep, dataset_version=dataset.get("version"))
+        if options.resume:
+            if options.models or options.cases or options.repeats != 1:
+                raise EvalError("עם --resume לא מעבירים --models, --cases או --repeats: הם נלקחים מההרצה המקורית.")
+            report = resume(options.resume, sleep=options.sleep)
+        else:
+            dataset, cases = load_cases()
+            report = run(parse_models(options.models), select_cases(cases, options.cases), repeats=options.repeats,
+                         sleep=options.sleep, dataset_version=dataset.get("version"))
     except (EvalError, core.ConfigError) as exc:
         print(exc)
         return 1
     print()
     print(format_report(report))
     print(f"\nresults: {RESULTS_DIR}")
-    return 0
+    return 0 if report["meta"]["complete"] else 2
 
 
 if __name__ == "__main__":

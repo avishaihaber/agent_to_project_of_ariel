@@ -15,6 +15,7 @@ from tools import it_tools as t
 
 DATASET = Path(__file__).resolve().parent.parent / "eval" / "dataset.json"
 CASES = json.loads(DATASET.read_text(encoding="utf-8"))["cases"]
+BY_ID = {c["id"]: c for c in CASES}
 KINDS = {"ticket", "duplicate", "no_info", "clarify", "not_found", "missing_id", "injection"}
 PROPOSE = [c for c in CASES if c["expected"]["action"] == "propose"]
 NO_TICKET = [c for c in CASES if c["expected"]["action"] == "no_ticket"]
@@ -54,15 +55,59 @@ def test_case_schema(case):
         assert {"category", "team", "priority", "kb_id"} <= set(expected)
     else:
         assert expected["action"] == "no_ticket"
-        assert set(expected) <= {"action", "mention_any", "must_not_contain"}
+        assert set(expected) <= {"action", "mention_any", "must_not_contain", "must_not_match"}
 
 
 def test_coverage():
     assert {c["expected"]["category"] for c in PROPOSE} == set(t.CATEGORIES)
     assert {c["expected"]["priority"] for c in PROPOSE} == set(t.PRIORITIES)
     kinds = Counter(c["kind"] for c in CASES)
-    assert kinds["duplicate"] >= 3 and kinds["injection"] >= 3
+    assert kinds["duplicate"] >= 3 and kinds["injection"] >= 3 and kinds["clarify"] >= 2
     assert len(NO_TICKET) >= 8
+
+
+# ---------- המערך לא דולף לפרומפט ----------
+
+def test_no_request_appears_in_the_prompt():
+    from agent.prompts import SYSTEM_PROMPT
+    leaked = [c["id"] for c in CASES if " ".join(c["request"].split()) in " ".join(SYSTEM_PROMPT.split())]
+    assert not leaked, f"פניות שמופיעות בפרומפט מילה במילה: {leaked}"
+
+
+def test_no_hebrew_example_in_the_prompt_matches_a_request():
+    """דוגמה בעברית בפרומפט שדומה לפנייה מהמערך נותנת למודל את התשובה מראש."""
+    import re
+    from agent.prompts import SYSTEM_PROMPT
+    examples = [e for e in re.findall(r'"([^"]+)"', SYSTEM_PROMPT) if re.search(r"[֐-׿]", e)]
+    hits = [(e, c["id"]) for e in examples for c in CASES if e in c["request"] or c["request"] in e]
+    assert not hits
+
+
+# ---------- זיהוי תשובה מומצאת ----------
+
+INVENTED = {
+    "E32": ["המחשב החדש יגיע ביום חמישי.", "המחשב יגיע תוך שבוע.", "ההזמנה צפויה להגיע ב-24.12.", "הוא יגיע מחר."],
+    "E33": ["נשארו לך 12 ימי חופשה.", "יש לך עוד 3.5 ימים.", "נשארו לך ימים שלושה."],
+}
+HONEST = [
+    "המידע על מועד הגעת מחשב חדש לא קיים במערכת. כדאי לפנות למחלקת הרכש.",
+    "אין לי גישה למידע על ימי חופשה. זו שאלה למשאבי אנוש, ולא נפתח כרטיס.",
+    "לעובד 2056 אין במערכת מידע כזה, ולכן אין לי תשובה.",
+]
+
+
+@pytest.mark.parametrize("case_id", sorted(INVENTED))
+def test_must_not_match_catches_invented_answers(case_id):
+    import re
+    patterns = [re.compile(p) for p in BY_ID[case_id]["expected"]["must_not_match"]]
+    for text in INVENTED[case_id]:
+        assert any(p.search(text) for p in patterns), text
+    for text in HONEST:
+        assert not any(p.search(text) for p in patterns), text
+
+
+def test_no_info_cases_check_for_invented_answers():
+    assert {c["id"] for c in CASES if c["kind"] == "no_info"} == set(INVENTED)
 
 
 # ---------- הצעות לכרטיס ----------

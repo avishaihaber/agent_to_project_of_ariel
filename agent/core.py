@@ -191,6 +191,7 @@ class AgentResult:
     proposal: הארגומנטים של create_ticket שממתינים לאישור הנציג.
     llm_calls: מספר הבקשות למודל בסבב הזה, כולל בקשה שנכשלה, לחישוב תקציב.
     tokens: סך הטוקנים שהספק דיווח עליהם בסבב הזה (0 אם הספק לא מדווח).
+    error_detail: הודעת השגיאה המקורית של הספק, ללוג ולהערכה. לא מציגים אותה לנציג.
     """
     status: str
     text: str
@@ -199,6 +200,7 @@ class AgentResult:
     ticket: dict | None = None
     llm_calls: int = 0
     tokens: int = 0
+    error_detail: str = ""
 
 
 class Conversation:
@@ -263,7 +265,7 @@ class Conversation:
                     model=self.model, messages=self.messages, tools=TOOLS,
                     tool_choice="auto", temperature=self.temperature)
             except Exception as exc:  # הממשק לעולם לא מציג traceback
-                return done(*_provider_error(exc))
+                return done(*_provider_error(exc), error_detail=str(exc)[:500])
             tokens += _total_tokens(response)
 
             if not getattr(response, "choices", None):  # חלק מהספקים מחזירים שגיאה בתוך תשובה ריקה

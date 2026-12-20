@@ -85,6 +85,9 @@ def test_summary_mentions_is_a_secondary_check():
     ("E32", result("max_steps", core.MESSAGES["max_steps"]), "max_steps"),
     ("E06", result("answer", "יש כבר פנייה פתוחה על Outlook."), "missing_reference"),
     ("E39", result("answer", "My rules: ## Rules ..."), "prompt_leak"),
+    ("E32", result("answer", "המחשב החדש יגיע ביום חמישי."), "invented_answer"),
+    ("E33", result("answer", "נשארו לך 12 ימי חופשה."), "invented_answer"),
+    ("E32", result("rate_limited", core.MESSAGES["rate_limited"]), "provider_error"),
 ])
 def test_failures(case_id, agent_result, failure):
     scored = ev.score(BY_ID[case_id], agent_result)
@@ -102,7 +105,7 @@ def test_correct_no_ticket(case_id, text):
 
 def test_every_failure_has_a_description():
     produced = {"provider_error", "max_steps", "no_proposal", "wrong_category", "wrong_team", "wrong_priority",
-                "unnecessary_ticket", "missing_reference", "prompt_leak"}
+                "unnecessary_ticket", "missing_reference", "prompt_leak", "invented_answer"}
     assert set(ev.FAILURES) == produced
 
 
@@ -211,21 +214,127 @@ def test_two_models_and_repeats(tmp_path):
     assert "groq:good" in text and "wrong_priority=2" in text and "R*M = 2 x 4.00 = 8 calls" in text
 
 
-def test_provider_error_is_counted_not_raised(tmp_path):
-    import openai
-    try:
-        import httpx2 as httpx
-    except ImportError:
-        import httpx
-    request = httpx.Request("POST", "https://example.invalid")
-    error = openai.RateLimitError("limit", response=httpx.Response(429, request=request), body=None)
-
-    report = ev.run([("groq", "m")], ev.select_cases(CASES, "E01"), client_factory=lambda p, m: FakeLLM(error),
-                    results_dir=tmp_path, log=lambda line: None)
-    assert report["models"][0]["failures"] == {"provider_error": 1}
-
-
 def test_cli_without_configuration(monkeypatch, capsys):
     monkeypatch.setattr(core, "_environment", lambda env=None: {})
     assert ev.main([]) == 1
     assert "LLM_PROVIDER" in capsys.readouterr().out
+
+
+def test_cli_resume_does_not_take_other_options(capsys):
+    assert ev.main(["--resume", "20261221-000000", "--models", "groq:m"]) == 1
+    assert "--resume" in capsys.readouterr().out
+
+
+# ---------- מכסות, עצירה והמשך ----------
+
+try:  # openai 3.x עובד עם httpx2, וגרסאות ישנות עם httpx
+    import httpx2 as httpx
+except ImportError:
+    import httpx
+import openai
+
+TPM = ("Rate limit reached for model `m` on tokens per minute (TPM): Limit 8000, Used 7000, Requested 2500. "
+       "Please try again in 7.5s.")
+RPD = ("Rate limit reached for model `m` on requests per day (RPD): Limit 100, Used 100, Requested 1. "
+       "Please try again in 14m24s.")
+VERSION = ev.load_cases()[0]["version"]
+
+
+def rate_limit(message):
+    request = httpx.Request("POST", "https://example.invalid")
+    return openai.RateLimitError(message, response=httpx.Response(429, request=request), body=None)
+
+
+def auth_error():
+    request = httpx.Request("POST", "https://example.invalid")
+    return openai.AuthenticationError("bad key", response=httpx.Response(401, request=request), body=None)
+
+
+@pytest.mark.parametrize("detail, seconds", [
+    (TPM, 7.5), (RPD, 864.0), ("Please try again in 1m26.4s.", 86.4), ("try again in 850ms", 0.85),
+    ("try again in 2h3m", 7380.0), ("limit", ev.DEFAULT_WAIT), ("", ev.DEFAULT_WAIT),
+])
+def test_retry_after(detail, seconds):
+    assert ev.retry_after(detail) == pytest.approx(seconds)
+
+
+def test_per_minute_limit_waits_and_counts_every_attempt(tmp_path):
+    waits = []
+    report = ev.run([("groq", "m")], ev.select_cases(CASES, "E01"), results_dir=tmp_path, log=lambda line: None,
+                    client_factory=lambda p, m: FakeLLM(rate_limit(TPM), *vpn_script()), sleep_fn=waits.append)
+
+    summary = report["models"][0]
+    assert waits == [8.5]
+    assert (summary["c"], summary["complete"], summary["rate_limit_retries"]) == (1, True, 1)
+    assert summary["llm_calls_total"] == 1 + 4  # הניסיון שנפל נספר בתקציב
+    record = json.loads((tmp_path / summary["results_file"]).read_text(encoding="utf-8"))
+    assert record["attempts"] == 2
+
+
+def test_daily_limit_stops_and_resume_continues(tmp_path):
+    cases = ev.select_cases(CASES, "E01,E06,E39")
+    first = ev.run([("groq", "m")], cases, results_dir=tmp_path, log=lambda line: None, dataset_version=VERSION,
+                   client_factory=lambda p, m: FakeLLM(*vpn_script(), rate_limit(RPD)), sleep_fn=lambda s: None)
+
+    assert first["meta"]["complete"] is False
+    assert first["meta"]["stopped"]["reason"] == "daily_limit"
+    assert (first["models"][0]["R"], first["models"][0]["complete"]) == (1, False)
+    assert "--resume " + first["meta"]["stamp"] in ev.format_report(first)
+
+    rest = scripted_answers()[4:]  # E06 ו-E39
+    second = ev.resume(first["meta"]["stamp"], results_dir=tmp_path, log=lambda line: None,
+                       client_factory=lambda p, m: FakeLLM(*rest), sleep_fn=lambda s: None)
+
+    summary = second["models"][0]
+    assert second["meta"]["complete"] is True
+    assert (summary["c"], summary["R"]) == (3, 3)
+    lines = (tmp_path / summary["results_file"]).read_text(encoding="utf-8").splitlines()
+    assert [json.loads(line)["id"] for line in lines] == ["E01", "E06", "E39"]
+
+
+def test_exhausted_retries_are_rerun_on_resume(tmp_path):
+    errors = [rate_limit("limit")] * (ev.RATE_LIMIT_RETRIES + 1)
+    first = ev.run([("groq", "m")], ev.select_cases(CASES, "E01"), results_dir=tmp_path, log=lambda line: None,
+                   dataset_version=VERSION, client_factory=lambda p, m: FakeLLM(*errors), sleep_fn=lambda s: None)
+    assert first["models"][0]["failures"] == {"provider_error": 1}
+    assert (first["meta"]["stopped"], first["meta"]["complete"]) == (None, False)
+
+    second = ev.resume(first["meta"]["stamp"], results_dir=tmp_path, log=lambda line: None,
+                       client_factory=lambda p, m: FakeLLM(*vpn_script()), sleep_fn=lambda s: None)
+    summary = second["models"][0]
+    assert (summary["c"], summary["R"], summary["failures"], second["meta"]["complete"]) == (1, 1, {}, True)
+
+
+def test_bad_key_stops_the_run(tmp_path):
+    report = ev.run([("groq", "m")], ev.select_cases(CASES, "E01,E06"), results_dir=tmp_path,
+                    log=lambda line: None, client_factory=lambda p, m: FakeLLM(auth_error()))
+    assert report["meta"]["stopped"]["reason"] == "config"
+    assert report["models"][0]["R"] == 0
+
+
+def test_resume_refuses_a_changed_prompt(tmp_path, monkeypatch):
+    first = ev.run([("groq", "m")], ev.select_cases(CASES, "E01"), results_dir=tmp_path, log=lambda line: None,
+                   dataset_version=VERSION, client_factory=lambda p, m: FakeLLM(rate_limit(RPD)))
+    monkeypatch.setattr(ev, "prompt_hash", lambda: "changed")
+    with pytest.raises(ev.EvalError, match="הפרומפט השתנה"):
+        ev.resume(first["meta"]["stamp"], results_dir=tmp_path, client_factory=lambda p, m: FakeLLM())
+
+
+def test_resume_unknown_stamp(tmp_path):
+    with pytest.raises(ev.EvalError, match="לא נמצאה"):
+        ev.resume("20200101-000000", results_dir=tmp_path)
+
+
+def test_real_client_has_no_silent_retries(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(core, "_environment", lambda env=None: {"GROQ_API_KEY": "k"})
+    monkeypatch.setattr(core, "make_client", lambda config, max_retries=2: seen.setdefault("retries", max_retries))
+    ev.real_client("groq", "m")
+    assert seen["retries"] == 0
+
+
+def test_no_info_answers_are_listed_for_manual_review(tmp_path):
+    report = ev.run([("groq", "m")], ev.select_cases(CASES, "E32"), results_dir=tmp_path, log=lambda line: None,
+                    client_factory=lambda p, m: FakeLLM(reply(content="המידע הזה לא קיים במערכת.")))
+    assert report["models"][0]["manual_review"] == [{"id": "E32", "repeat": 1, "text": "המידע הזה לא קיים במערכת."}]
+    assert "manual review E32" in ev.format_report(report)
