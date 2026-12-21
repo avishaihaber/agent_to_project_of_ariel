@@ -8,8 +8,8 @@
 כל הרצה עובדת על עותק טרי של הנתונים (data/generate.py, seed=42) ולא מאשרת אף הצעה,
 ולכן לא נפתח כרטיס ו-data/ לא משתנה.
 
-מכסות: במגבלה לדקה (429 עם "try again in ...") ממתינים כמה שהספק מבקש ומנסים שוב.
-כל ניסיון נספר בתקציב. במגבלה יומית, או כשהמפתח או המודל לא תקינים, ההרצה נעצרת
+מכסות: במגבלה לדקה (429 עם "try again in ...") ממתינים כמה שהספק מבקש ושולחים שוב את
+אותה קריאה, בלי להתחיל את הפנייה מההתחלה. כל ניסיון נספר בתקציב. במגבלה יומית, או כשהמפתח או המודל לא תקינים, ההרצה נעצרת
 ושומרת את מה שהספיקה. --resume ממשיך מאותה נקודה ומריץ שוב ריצות שנפלו על שגיאת ספק.
 
 תוצאות:
@@ -28,9 +28,12 @@ import subprocess
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
+
+import openai
 
 from agent import core
 from agent.prompts import SYSTEM_PROMPT
@@ -42,7 +45,7 @@ DATASET = EVAL_DIR / "dataset.json"
 RESULTS_DIR = EVAL_DIR / "results"
 Z95 = 1.959964
 
-RATE_LIMIT_RETRIES = 5  # ניסיונות חוזרים לפנייה אחרי מגבלה לדקה
+RATE_LIMIT_RETRIES = 5  # ניסיונות חוזרים לקריאה אחת אחרי מגבלה לדקה
 DEFAULT_WAIT = 20.0  # שניות, כשהספק לא אומר כמה לחכות
 MAX_WAIT = 300.0  # המתנה ארוכה מזה פירושה מגבלה יומית בפועל
 DAILY_LIMIT = re.compile(r"per day|requests per day|tokens per day|\bRPD\b|\bTPD\b|daily", re.IGNORECASE)
@@ -155,7 +158,8 @@ def summarize(records: list[dict], provider: str, model: str, expected_runs: int
         "summary_mentions": {"c": sum(summary_checks), "n": len(summary_checks)},
         "llm_calls_total": calls,
         "llm_calls_per_request": round(calls / n, 2) if n else 0.0,
-        "rate_limit_retries": sum(r.get("attempts", 1) - 1 for r in records),
+        # "attempts" הוא השדה בקבצים מלפני 21.12, שבהם הפנייה כולה רצה מחדש
+        "rate_limit_retries": sum(r.get("rate_limit_retries", r.get("attempts", 1) - 1) for r in records),
         "tokens_total": tokens,
         "tokens_per_request": round(tokens / n) if n else 0,
         "seconds_per_request": round(sum(r["seconds"] for r in records) / n, 2) if n else 0.0,
@@ -176,26 +180,48 @@ def retry_after(detail: str, default: float = DEFAULT_WAIT) -> float:
     return sum(float(value) * units[unit] for value, unit in re.findall(r"(\d+(?:\.\d+)?)(ms|h|m|s)", match.group(1)))
 
 
+class RetryOnRateLimit:
+    """עוטף את הלקוח: במגבלה לדקה ממתינים ושולחים שוב את אותה קריאה.
+
+    פנייה אחת היא כמה קריאות, וב-Groq היא לוקחת יותר טוקנים ממה שמותר בדקה (8,000).
+    אם מתחילים את הפנייה מההתחלה, היא צורכת שוב את אותם טוקנים ונתקעת שוב. במגבלה יומית,
+    בהמתנה ארוכה מדי או אחרי RATE_LIMIT_RETRIES ניסיונות, החריגה עוברת לסוכן כרגיל.
+    """
+
+    def __init__(self, client, sleep_fn=time.sleep):
+        self._client = client
+        self._sleep = sleep_fn
+        self.retries = 0  # קריאות שנחסמו ונשלחו שוב; כל אחת נשלחה לספק ונספרת בתקציב
+        self.waited = 0.0
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+    def _create(self, **kwargs):
+        blocked = 0
+        while True:
+            try:
+                return self._client.chat.completions.create(**kwargs)
+            except openai.RateLimitError as exc:
+                detail = str(exc)
+                wait = retry_after(detail)
+                blocked += 1
+                if DAILY_LIMIT.search(detail) or wait > MAX_WAIT or blocked > RATE_LIMIT_RETRIES:
+                    raise
+                self.retries += 1
+                self.waited += wait + 1
+                self._sleep(wait + 1)
+
+
 def run_case(client, model: str, case: dict, repeat: int, sleep_fn=time.sleep) -> dict:
-    """מריץ פנייה אחת בשיחה חדשה. אחרי מגבלה לדקה ממתינים ומריצים את הפנייה מההתחלה."""
-    attempts = calls = tokens = 0
-    while True:
-        attempts += 1
-        start = time.perf_counter()
-        result = core.Conversation(client, model).ask(case["request"], case["employee_id"])
-        seconds = time.perf_counter() - start
-        calls += result.llm_calls
-        tokens += result.tokens
-        if result.status == "error" and result.text in (core.MESSAGES["auth"], core.MESSAGES["not_found"]):
-            raise StopRun("config", result.text)
-        if result.status != "rate_limited":
-            break
-        wait = retry_after(result.error_detail)
-        if DAILY_LIMIT.search(result.error_detail) or wait > MAX_WAIT:
-            raise StopRun("daily_limit", result.error_detail or result.text)
-        if attempts > RATE_LIMIT_RETRIES:
-            break
-        sleep_fn(wait + 1)
+    """מריץ פנייה אחת בשיחה חדשה. במגבלה לדקה רק הקריאה שנחסמה נשלחת שוב (RetryOnRateLimit)."""
+    retrying = RetryOnRateLimit(client, sleep_fn)
+    start = time.perf_counter()
+    result = core.Conversation(retrying, model).ask(case["request"], case["employee_id"])
+    seconds = time.perf_counter() - start - retrying.waited
+    if result.status == "error" and result.text in (core.MESSAGES["auth"], core.MESSAGES["not_found"]):
+        raise StopRun("config", result.text)
+    if result.status == "rate_limited" and (DAILY_LIMIT.search(result.error_detail or "")
+                                            or retry_after(result.error_detail) > MAX_WAIT):
+        raise StopRun("daily_limit", result.error_detail or result.text)
 
     return {
         "id": case["id"],
@@ -211,10 +237,10 @@ def run_case(client, model: str, case: dict, repeat: int, sleep_fn=time.sleep) -
         **score(case, result),
         "tools": [step["tool"] for step in result.trace],
         "trace": result.trace,
-        "attempts": attempts,
-        "llm_calls": calls,  # כולל ניסיונות שנפלו על מגבלה, כי גם הם נשלחו לספק
-        "tokens": tokens,
-        "seconds": round(seconds, 2),  # של הניסיון האחרון, בלי זמני ההמתנה
+        "rate_limit_retries": retrying.retries,
+        "llm_calls": result.llm_calls + retrying.retries,  # כולל קריאות שנחסמו, כי גם הן נשלחו לספק
+        "tokens": result.tokens,
+        "seconds": round(seconds, 2),  # בלי זמני ההמתנה למכסה
         "error_detail": result.error_detail,
     }
 
