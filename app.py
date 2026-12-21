@@ -45,7 +45,7 @@ CATEGORY_NAMES = {"network": "רשת", "hardware": "חומרה", "software": "ת
                   "access": "הרשאות וגישה", "security": "אבטחת מידע"}
 TOOL_NAMES = {"get_employee": "בדיקת פרטי העובד", "search_kb": "חיפוש במאגר הידע",
               "get_open_tickets": "בדיקת פניות פתוחות", "create_ticket": "הצעת כרטיס"}
-ERROR_STATUSES = {"error", "rate_limited", "max_steps"}
+ERROR_STATUSES = {"error", "rate_limited", "max_steps", "empty"}
 
 # ---------- עיצוב: עברית מימין לשמאל ----------
 # כל הטקסט מימין לשמאל. קוד ו-JSON נשארים משמאל לימין, אחרת הם לא קריאים.
@@ -67,27 +67,31 @@ code, pre, [data-testid="stJson"], .stCode {
 
 # ---------- בחירת מודל ----------
 
-def available_models(env=None) -> list[tuple[str, LLMConfig]]:
+def available_models(env=None) -> tuple[list[tuple[str, LLMConfig]], str]:
     """המודלים שאפשר לבחור בסרגל הצד, הראשון הוא המומלץ.
 
     שם המודל והמפתח מגיעים רק ממשתני סביבה (או מ-Secrets בענן), לפי CLAUDE.md:
     - המודל הראשי: LLM_PROVIDER, LLM_MODEL, LLM_API_KEY.
-    - מודל גיבוי, אופציונלי: LLM_BACKUP_PROVIDER, LLM_BACKUP_MODEL, LLM_BACKUP_API_KEY.
+    - מודל גיבוי, אופציונלי: LLM_BACKUP_PROVIDER ו-LLM_BACKUP_MODEL. המפתח שלו נלקח מ-
+      <PROVIDER>_API_KEY (GROQ_API_KEY או OPENROUTER_API_KEY), ואם הספק זהה לראשי, מ-LLM_API_KEY.
       משמש בהדגמה אם הספק הראשי מגיע למגבלת קריאות.
     """
     env = os.environ if env is None else env
-    models = []
+    models, problem = [], ""
     try:
         main = load_config(env)
         models.append((f"{main.model} ({main.provider}) · מומלץ", main))
-    except ConfigError:
-        pass
+    except ConfigError as exc:
+        problem = str(exc)  # ההודעה כבר בעברית ואומרת מה חסר או שגוי
+        main = None
     provider = env.get("LLM_BACKUP_PROVIDER", "").strip().lower()
     model = env.get("LLM_BACKUP_MODEL", "").strip()
-    key = env.get("LLM_BACKUP_API_KEY", "").strip()
+    key = env.get(f"{provider.upper()}_API_KEY", "").strip()
+    if not key and main is not None and provider == main.provider:
+        key = main.api_key
     if provider in PROVIDERS and model and key:
         models.append((f"{model} ({provider}) · גיבוי", LLMConfig(provider, model, key)))
-    return models
+    return models, problem
 
 
 def load_secrets_into_env() -> None:
@@ -95,7 +99,7 @@ def load_secrets_into_env() -> None:
     כדי שהקוד יעבוד באותה דרך גם מקומית (קובץ .env) וגם בענן."""
     try:
         for name, value in st.secrets.items():
-            if isinstance(value, str) and name.startswith("LLM_"):
+            if isinstance(value, str) and (name.startswith("LLM_") or name.endswith("_API_KEY")):
                 os.environ.setdefault(name, value)
     except Exception:  # אין קובץ secrets: עובדים עם .env בלבד
         pass
@@ -112,11 +116,11 @@ def new_conversation(config: LLMConfig) -> None:
 
 # ---------- חלקי המסך ----------
 
-def sidebar(models: list[tuple[str, LLMConfig]]) -> LLMConfig | None:
+def sidebar(models: list[tuple[str, LLMConfig]], problem: str = "") -> LLMConfig | None:
     with st.sidebar:
         st.header("הגדרות")
         if not models:
-            st.error("לא הוגדר מודל. יש להעתיק את ‎.env.example‎ לקובץ ‎.env‎ ולמלא "
+            st.error(problem or "לא הוגדר מודל. יש להעתיק את ‎.env.example‎ לקובץ ‎.env‎ ולמלא "
                      "LLM_PROVIDER, LLM_MODEL ו-LLM_API_KEY.")
             return None
         labels = [label for label, _ in models]
@@ -168,8 +172,8 @@ def _ask_with_retry(conversation: Conversation, text: str, employee_id: str | No
             result = conversation.ask(text, employee_id)
         if result.status == "rate_limited":
             result.text = "הגענו למגבלת הקריאות של הספק. נסו שוב בעוד דקה, או החליפו מודל בסרגל הצד."
-        elif result.status == "answer" and not result.text:
-            result.status, result.text = "error", "הסוכן החזיר תשובה ריקה. כדאי לנסח את הפנייה מחדש או להחליף מודל."
+        elif result.status in ("answer", "empty") and not result.text:
+            result.status, result.text = "empty", "הסוכן החזיר תשובה ריקה. כדאי לנסח את הפנייה מחדש או להחליף מודל."
         return result
     except Exception:  # רשת ביטחון: הנציג רואה הודעה בעברית, לא traceback
         from agent.core import AgentResult
@@ -219,8 +223,8 @@ def show_result(result, *, is_latest: bool) -> None:
         st.success(result.text)
     elif result.status == "cancelled":
         st.info(result.text)
-    elif result.text:
-        st.markdown(result.text)
+    elif result.text and result.text != (result.proposal or {}).get("reason"):
+        st.markdown(result.text)  # כשהטקסט הוא בדיוק הנימוק, הוא מוצג בכרטיס ולא פעמיים
 
     if result.proposal and result.status == "pending_confirmation":
         show_proposal(result, is_latest=is_latest)
@@ -382,8 +386,8 @@ def main() -> None:
     st.caption("מזינים מספר עובד ותיאור תקלה. הסוכן מציע קטגוריה, עדיפות וצוות, "
                "וכרטיס נפתח רק אחרי אישור שלך.")
 
-    models = available_models()
-    config = sidebar(models)
+    models, problem = available_models()
+    config = sidebar(models, problem)
     if config is None:
         return
     # שיחה חדשה כשאין שיחה, או כשהנציג החליף מודל
