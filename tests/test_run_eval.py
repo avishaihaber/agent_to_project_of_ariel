@@ -269,7 +269,32 @@ def test_per_minute_limit_waits_and_counts_every_attempt(tmp_path):
     assert (summary["c"], summary["complete"], summary["rate_limit_retries"]) == (1, True, 1)
     assert summary["llm_calls_total"] == 1 + 4  # הניסיון שנפל נספר בתקציב
     record = json.loads((tmp_path / summary["results_file"]).read_text(encoding="utf-8"))
-    assert record["attempts"] == 2
+    assert record["rate_limit_retries"] == 1
+
+
+def test_limit_in_the_middle_resends_the_blocked_call_only(tmp_path):
+    # פנייה ב-Groq גדולה ממכסת הטוקנים לדקה. התחלה מחדש הייתה נתקעת שוב (הרצת העשן, 21.12)
+    script = vpn_script()
+    fake = FakeLLM(script[0], script[1], rate_limit(TPM), rate_limit(TPM), script[2], script[3])
+    waits = []
+    report = ev.run([("groq", "m")], ev.select_cases(CASES, "E01"), results_dir=tmp_path, log=lambda line: None,
+                    client_factory=lambda p, m: fake, sleep_fn=waits.append)
+
+    summary = report["models"][0]
+    assert (summary["c"], summary["rate_limit_retries"], summary["llm_calls_total"]) == (1, 2, 4 + 2)
+    assert waits == [8.5, 8.5]
+    assert len(fake.requests) == 6
+    # שלוש הבקשות סביב החסימה זהות: אותה קריאה נשלחה שוב, ולא שיחה חדשה מההתחלה
+    assert fake.requests[2] == fake.requests[3] == fake.requests[4]
+    assert len(fake.requests[2]["messages"]) > len(fake.requests[0]["messages"])
+
+
+def test_daily_limit_is_not_retried_inside_a_case():
+    waits = []
+    retrying = ev.RetryOnRateLimit(FakeLLM(rate_limit(RPD)), sleep_fn=waits.append)
+    with pytest.raises(openai.RateLimitError):
+        retrying.chat.completions.create(model="m", messages=[])
+    assert (waits, retrying.retries) == ([], 0)
 
 
 def test_daily_limit_stops_and_resume_continues(tmp_path):
