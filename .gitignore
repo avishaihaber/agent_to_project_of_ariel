@@ -2,10 +2,10 @@
 .env
 .streamlit/secrets.toml
 
-# Python
 # App working copy of the data
 .runtime/
 
+# Python
 .venv/
 venv/
 __pycache__/
