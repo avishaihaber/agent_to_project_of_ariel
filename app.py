@@ -17,7 +17,7 @@ import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
 
-from agent.core import ConfigError, Conversation, LLMConfig, config_for, make_client
+from agent.core import CATEGORY_TEAMS, ConfigError, Conversation, LLMConfig, config_for, make_client
 from tools import it_tools
 
 LANDING_PAGE_URL = ""  # יתמלא כשעמוד הנחיתה יעלה
@@ -41,9 +41,6 @@ PRIORITY_COLORS = {
 }
 CATEGORY_NAMES = {"network": "רשת", "hardware": "חומרה", "software": "תוכנה",
                   "access": "הרשאות וגישה", "security": "אבטחת מידע"}
-# לפי CLAUDE.md ונתוני מאגר הידע: לכל קטגוריה צוות אחד
-CATEGORY_TEAMS = {"network": "Network", "hardware": "Desktop Support", "software": "App Support",
-                  "access": "IAM", "security": "Security"}
 TOOL_NAMES = {"get_employee": "בדיקת פרטי העובד", "search_kb": "חיפוש במאגר הידע",
               "get_open_tickets": "בדיקת פניות פתוחות", "create_ticket": "הצעת כרטיס"}
 ERROR_STATUSES = {"error", "rate_limited", "max_steps", "empty"}
@@ -52,7 +49,7 @@ ERROR_STATUSES = {"error", "rate_limited", "max_steps", "empty"}
 # כל הטקסט מימין לשמאל. קוד ו-JSON נשארים משמאל לימין, אחרת הם לא קריאים.
 RTL_CSS = """
 <style>
-html, body, [data-testid="stAppViewContainer"], [data-testid="stSidebar"],
+[data-testid="stMain"], [data-testid="stSidebarUserContent"],
 [data-testid="stMarkdownContainer"], .stTextInput, .stTextArea, .stSelectbox,
 [data-testid="stChatMessage"], [data-testid="stExpander"], .stTabs, .stAlert {
     direction: rtl;
@@ -127,14 +124,14 @@ def sidebar(models: list[tuple[str, LLMConfig]], problem: str = "") -> LLMConfig
             st.error(problem or "לא הוגדר מודל. יש להעתיק את ‎.env.example‎ לקובץ ‎.env‎ ולמלא "
                      "LLM_PROVIDER, LLM_MODEL ו-LLM_API_KEY.")
             return None
-        if problem:  # המודל הראשי עובד, אבל מודל הגיבוי לא הוגדר עד הסוף
+        if problem:  # לפחות מודל אחד עובד, ומודל אחר (ראשי או גיבוי) לא הוגדר עד הסוף
             st.warning(problem)
         labels = [label for label, _ in models]
         choice = st.selectbox("מודל", labels, index=0,
                               help="אם מופיעה הודעה על מגבלת קריאות, אפשר לעבור למודל אחר ולהמשיך.")
         config = dict(models)[choice]
 
-        if st.button("שיחה חדשה", use_container_width=True):
+        if st.button("שיחה חדשה", width="stretch"):
             new_conversation(config)
             st.rerun()
 
@@ -295,7 +292,7 @@ def show_proposal(proposal: dict, context: list[dict], similar: list[dict], *, i
         columns = {"ticket_id": "מספר", "created_at": "נפתחה", "department": "מחלקה",
                    "priority": "עדיפות", "summary": "תקציר", "employee_id": "עובד"}
         table = pd.DataFrame(similar)[list(columns)].rename(columns=columns)
-        st.dataframe(table, hide_index=True, use_container_width=True)
+        st.dataframe(table, hide_index=True, width="stretch")
 
     if is_latest and st.session_state.conversation.pending:
         approval_form(proposal)
@@ -327,8 +324,8 @@ def approval_form(proposal: dict) -> None:
         mismatch_ok = st.checkbox("הצוות לא תואם לקטגוריה, ובכל זאת לפתוח", value=False,
                                   help="לפי CLAUDE.md הצוות נגזר מהקטגוריה. סמנו רק אם זה מכוון.")
         approve_col, cancel_col = st.columns(2)
-        approve = approve_col.form_submit_button("✅ אשר ופתח כרטיס", type="primary", use_container_width=True)
-        cancel = cancel_col.form_submit_button("❌ בטל", use_container_width=True)
+        approve = approve_col.form_submit_button("✅ אשר ופתח כרטיס", type="primary", width="stretch")
+        cancel = cancel_col.form_submit_button("❌ בטל", width="stretch")
     edits = {"category": category, "priority": priority, "team": team, "summary": summary.strip()}
     expected = CATEGORY_TEAMS.get(category)
     if approve and team != expected and not mismatch_ok:
@@ -367,7 +364,7 @@ def triage_tab() -> None:
     st.markdown("**דוגמאות להדגמה**")
     columns = st.columns(len(EXAMPLES))
     for column, (label, employee_id, text) in zip(columns, EXAMPLES):
-        if column.button(label, use_container_width=True):
+        if column.button(label, width="stretch"):
             send(text, employee_id)
 
     with st.form("request", clear_on_submit=True):
@@ -418,15 +415,16 @@ def queue_tab() -> None:
     for column, priority in zip(columns[1:], it_tools.PRIORITIES):
         column.metric(priority, int(counts.get(priority, 0)))
 
+    # בלי עמודת קטגוריה: הצוות נגזר ממנה, והטבלה צרה מספיק כדי שהתקציר לא ייחתך
     names = {"ticket_id": "מספר", "priority": "עדיפות", "created_at": "נפתחה", "team": "צוות",
-             "category": "קטגוריה", "department": "מחלקה", "employee_id": "עובד", "summary": "תקציר"}
+             "department": "מחלקה", "employee_id": "עובד", "summary": "תקציר"}
     table = queue[list(names)].rename(columns=names)
 
     def color(row):
         background = PRIORITY_COLORS.get(row["עדיפות"], PRIORITY_COLORS["P4"])[0]
         return [f"background-color: {background}"] * len(row)
 
-    st.dataframe(table.style.apply(color, axis=1), hide_index=True, use_container_width=True)
+    st.dataframe(table.style.apply(color, axis=1), hide_index=True, width="stretch")
 
     st.markdown("**פניות פתוחות לפי צוות**")
     by_team = queue["team"].value_counts().reindex(it_tools.TEAMS, fill_value=0)
