@@ -104,6 +104,7 @@ def test_approval_writes_exactly_one_ticket(data_dir):
     new = after[-1]
     assert (new["employee_id"], new["category"], new["priority"], new["team"], new["kb_id"]) == \
            ("2041", "network", "P1", "Network", "KB-001")
+    assert "reason" not in new and PROPOSAL["reason"] not in new.values()  # הנימוק לא נכתב לכרטיס
     assert conversation.pending is None
     assert_history_valid(conversation.messages)
 
@@ -244,6 +245,48 @@ def test_empty_kb_id_is_dropped():
     assert "kb_id" not in result.proposal
 
 
+# ---------- מה הנציג קורא עם ההצעה ----------
+
+def test_reason_is_shown_when_the_message_is_empty():
+    """בהרצה מול gpt-oss-120b הגיעה קריאה ל-create_ticket בלי טקסט (docs/prompt_injection.md)."""
+    result = core.Conversation(FakeLLM(reply(call("create_ticket", PROPOSAL))), "m").ask("VPN", "2041")
+    assert (result.status, result.text) == ("pending_confirmation", PROPOSAL["reason"])
+
+
+def test_message_text_comes_before_reason():
+    result = core.Conversation(FakeLLM(*vpn_script()), "m").ask("VPN", "2041")
+    assert result.text.startswith("תקלה רחבה") and result.proposal["reason"] == PROPOSAL["reason"]
+
+
+def test_proposal_without_reason_still_gets_an_explanation():
+    bare = {k: v for k, v in PROPOSAL.items() if k != "reason"}
+    for args in (bare, {**bare, "reason": "  "}):
+        result = core.Conversation(FakeLLM(reply(call("create_ticket", args))), "m").ask("VPN", "2041")
+        assert result.status == "pending_confirmation" and "reason" not in result.proposal
+        assert all(value in result.text for value in ("network", "Network", "P1", bare["summary"]))
+
+
+def test_edited_reason_is_not_written(data_dir):
+    conversation = core.Conversation(FakeLLM(*vpn_script()), "m")
+    conversation.ask("VPN", "2041")
+    result = conversation.decide(approved=True, edits={"reason": "נימוק אחר"})
+    assert result.status == "created" and "נימוק אחר" not in rows(data_dir)[-1].values()
+
+
+def test_unknown_edit_field_is_still_an_error(data_dir):
+    before = rows(data_dir)
+    conversation = core.Conversation(FakeLLM(*vpn_script()), "m")
+    conversation.ask("VPN", "2041")
+    result = conversation.decide(approved=True, edits={"department": "כספים"})
+    assert result.status == "error" and rows(data_dir) == before and conversation.pending is not None
+
+
+def test_empty_answer_is_not_an_answer():
+    for content in (None, "", "  \n "):
+        result = core.Conversation(FakeLLM(reply(content=content)), "m").ask("VPN", "2041")
+        assert (result.status, result.text, result.llm_calls) == ("empty", core.MESSAGES["empty"], 1)
+
+
 # ---------- קריאות כלי שגויות לא מפילות את הלולאה ----------
 
 @pytest.mark.parametrize("bad_call, expected", [
@@ -358,9 +401,11 @@ def test_tool_schemas_match_the_functions():
     assert set(schemas) == set(functions)
     for name, schema in schemas.items():
         params = inspect.signature(functions[name]).parameters
-        assert set(schema["properties"]) == set(params), name
+        display_only = set(core.DISPLAY_ONLY) if name == core.WRITE_TOOL else set()
+        assert set(schema["properties"]) == set(params) | display_only, name
         required = {p for p, v in params.items() if v.default is inspect.Parameter.empty}
-        assert set(schema.get("required", [])) == required, name
+        assert set(schema.get("required", [])) == required | display_only, name
+    assert set(core.PROPOSAL_FIELDS) == set(inspect.signature(it_tools.create_ticket).parameters) | set(core.DISPLAY_ONLY)
 
 
 def test_locked_values_in_schemas_and_prompt():
