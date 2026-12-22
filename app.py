@@ -58,7 +58,7 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stSidebar"],
     direction: rtl;
     text-align: right;
 }
-code, pre, [data-testid="stJson"], .stCode {
+code, pre, [data-testid="stJson"], .stCode, [data-testid="stVegaLiteChart"] {
     direction: ltr;
     text-align: left;
 }
@@ -392,9 +392,50 @@ def triage_tab() -> None:
         st.rerun()
 
 
+def load_queue() -> pd.DataFrame | None:
+    """הפניות הפתוחות מעותק העבודה, ממוינות לפי עדיפות ואז לפי זמן פתיחה (הוותיקה קודם)."""
+    try:
+        tickets = pd.read_csv(it_tools.DATA_DIR / "tickets.csv", dtype=str).fillna("")
+    except (OSError, ValueError):
+        return None
+    queue = tickets[tickets["status"] == "open"]
+    return queue.sort_values(["priority", "created_at"]).reset_index(drop=True)
+
+
 def queue_tab() -> None:
-    st.subheader("פניות פתוחות")
-    st.info("כאן תופיע טבלת הפניות הפתוחות לפי עדיפות (שלב 4).")
+    queue = load_queue()
+    if queue is None:
+        st.error("לא הצלחתי לקרוא את קובץ הפניות. כדאי לרענן את העמוד.")
+        return
+
+    counts = queue["priority"].value_counts()
+    columns = st.columns(len(it_tools.PRIORITIES) + 1)
+    columns[0].metric("פניות פתוחות", len(queue))
+    for column, priority in zip(columns[1:], it_tools.PRIORITIES):
+        column.metric(priority, int(counts.get(priority, 0)))
+
+    names = {"ticket_id": "מספר", "priority": "עדיפות", "created_at": "נפתחה", "team": "צוות",
+             "category": "קטגוריה", "department": "מחלקה", "employee_id": "עובד", "summary": "תקציר"}
+    table = queue[list(names)].rename(columns=names)
+
+    def color(row):
+        background = PRIORITY_COLORS.get(row["עדיפות"], PRIORITY_COLORS["P4"])[0]
+        return [f"background-color: {background}"] * len(row)
+
+    st.dataframe(table.style.apply(color, axis=1), hide_index=True, use_container_width=True)
+
+    st.markdown("**פניות פתוחות לפי צוות**")
+    by_team = queue["team"].value_counts().reindex(it_tools.TEAMS, fill_value=0)
+    st.bar_chart(by_team, x_label="צוות", y_label="פניות פתוחות", horizontal=True)
+
+    with st.expander("איפוס התור"):
+        st.caption("מחזיר את התור למצב המקורי של הנתונים, מוחק כרטיסים שנפתחו בהדגמה, ומתחיל שיחה חדשה. "
+                   "בענן כל המבקרים חולקים את אותו תור, ולכן האיפוס מוחק גם כרטיסים שאחרים פתחו.")
+        if st.button("אפס את התור"):
+            it_tools.use_working_copy(reset=True)
+            # השיחה הקודמת מציגה כרטיסים שכבר לא קיימים, ולכן מתחילים שיחה חדשה
+            del st.session_state["conversation"]
+            st.rerun()
 
 
 def main() -> None:
