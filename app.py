@@ -17,7 +17,7 @@ import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
 
-from agent.core import PROVIDERS, ConfigError, Conversation, LLMConfig, load_config, make_client
+from agent.core import ConfigError, Conversation, LLMConfig, config_for, make_client
 from tools import it_tools
 
 LANDING_PAGE_URL = ""  # יתמלא כשעמוד הנחיתה יעלה
@@ -69,30 +69,32 @@ code, pre, [data-testid="stJson"], .stCode, [data-testid="stVegaLiteChart"] {
 # ---------- בחירת מודל ----------
 
 def available_models(env=None) -> tuple[list[tuple[str, LLMConfig]], str]:
-    """המודלים שאפשר לבחור בסרגל הצד, הראשון הוא המומלץ.
+    """המודלים שאפשר לבחור בסרגל הצד, הראשון הוא המומלץ. מחזיר גם הודעת שגיאה בעברית.
 
     שם המודל והמפתח מגיעים רק ממשתני סביבה (או מ-Secrets בענן), לפי CLAUDE.md:
-    - המודל הראשי: LLM_PROVIDER, LLM_MODEL, LLM_API_KEY.
-    - מודל גיבוי, אופציונלי: LLM_BACKUP_PROVIDER ו-LLM_BACKUP_MODEL. המפתח שלו נלקח מ-
-      <PROVIDER>_API_KEY (GROQ_API_KEY או OPENROUTER_API_KEY), ואם הספק זהה לראשי, מ-LLM_API_KEY.
-      משמש בהדגמה אם הספק הראשי מגיע למגבלת קריאות.
+    - המודל הראשי: LLM_PROVIDER ו-LLM_MODEL.
+    - מודל גיבוי, אופציונלי: LLM_BACKUP_PROVIDER ו-LLM_BACKUP_MODEL. משמש בהדגמה אם הספק
+      הראשי מגיע למגבלת קריאות.
+    את המפתח של כל ספק מוצא core.config_for: GROQ_API_KEY או OPENROUTER_API_KEY, ואם אין,
+    LLM_API_KEY לספק הראשי.
     """
     env = os.environ if env is None else env
-    models, problem = [], ""
-    try:
-        main = load_config(env)
-        models.append((f"{main.model} ({main.provider}) · מומלץ", main))
-    except ConfigError as exc:
-        problem = str(exc)  # ההודעה כבר בעברית ואומרת מה חסר או שגוי
-        main = None
-    provider = env.get("LLM_BACKUP_PROVIDER", "").strip().lower()
-    model = env.get("LLM_BACKUP_MODEL", "").strip()
-    key = env.get(f"{provider.upper()}_API_KEY", "").strip()
-    if not key and main is not None and provider == main.provider:
-        key = main.api_key
-    if provider in PROVIDERS and model and key:
-        models.append((f"{model} ({provider}) · גיבוי", LLMConfig(provider, model, key)))
-    return models, problem
+    models, problems = [], []
+    for role, label in (("LLM", "מומלץ"), ("LLM_BACKUP", "גיבוי")):
+        provider = env.get(f"{role}_PROVIDER", "").strip()
+        model = env.get(f"{role}_MODEL", "").strip()
+        if role == "LLM_BACKUP" and not (provider or model):
+            continue  # אין מודל גיבוי, וזה בסדר
+        if not (provider and model):
+            problems.append(f"חסרים {role}_PROVIDER או {role}_MODEL. יש להעתיק את .env.example ל-.env ולמלא ערכים.")
+            continue
+        try:
+            config = config_for(provider, model, env)
+        except ConfigError as exc:
+            problems.append(str(exc))  # ההודעה כבר בעברית ואומרת מה חסר או שגוי
+            continue
+        models.append((f"{config.model} ({config.provider}) · {label}", config))
+    return models, " ".join(problems)
 
 
 def load_secrets_into_env() -> None:
@@ -125,6 +127,8 @@ def sidebar(models: list[tuple[str, LLMConfig]], problem: str = "") -> LLMConfig
             st.error(problem or "לא הוגדר מודל. יש להעתיק את ‎.env.example‎ לקובץ ‎.env‎ ולמלא "
                      "LLM_PROVIDER, LLM_MODEL ו-LLM_API_KEY.")
             return None
+        if problem:  # המודל הראשי עובד, אבל מודל הגיבוי לא הוגדר עד הסוף
+            st.warning(problem)
         labels = [label for label, _ in models]
         choice = st.selectbox("מודל", labels, index=0,
                               help="אם מופיעה הודעה על מגבלת קריאות, אפשר לעבור למודל אחר ולהמשיך.")
