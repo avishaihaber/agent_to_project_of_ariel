@@ -429,9 +429,12 @@ def queue_tab() -> None:
     st.bar_chart(by_team, x_label="צוות", y_label="פניות פתוחות", horizontal=True)
 
     with st.expander("איפוס התור"):
-        st.caption("מחזיר את התור למצב המקורי של הנתונים, ומוחק כרטיסים שנפתחו בהדגמה.")
+        st.caption("מחזיר את התור למצב המקורי של הנתונים, מוחק כרטיסים שנפתחו בהדגמה, ומתחיל שיחה חדשה. "
+                   "בענן כל המבקרים חולקים את אותו תור, ולכן האיפוס מוחק גם כרטיסים שאחרים פתחו.")
         if st.button("אפס את התור"):
             it_tools.use_working_copy(reset=True)
+            # השיחה הקודמת מציגה כרטיסים שכבר לא קיימים, ולכן מתחילים שיחה חדשה
+            del st.session_state["conversation"]
             st.rerun()
 
 
