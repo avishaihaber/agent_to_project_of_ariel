@@ -6,7 +6,7 @@
     "גרסה 2 (20.12.2026), לפני כל הרצת הערכה, לפי הסקירה של #4: כלל הניקוד מחייב ריצה שהסתיימה; E32 ו-E33 קיבלו must_not_match לתשובה מומצאת; נוספה E40, פנייה עמומה שנייה, כי הדוגמה בפרומפט הייתה זהה ל-E34 והוסרה משם."
   ],
   "scoring": {
-    "all": "ריצה נספרת רק אם הסתיימה: status=pending_confirmation או status=answer. שגיאת ספק (rate_limited, error) אינה נכונה ומריצים אותה שוב עם --resume. max_steps נספר ככישלון של המודל.",
+    "all": "ריצה נספרת רק אם הסתיימה: status=pending_confirmation או status=answer. שגיאת ספק (rate_limited, error) אינה נכונה ומריצים אותה שוב עם --resume. max_steps ותשובה ריקה (status=empty) נספרים ככישלון של המודל.",
     "propose": "נכון אם הסוכן הציע כרטיס (status=pending_confirmation) וה-category, ה-team וה-priority בהצעה שווים לצפוי. התאמת kb_id נמדדת בנפרד ואינה חלק מהנכונות.",
     "no_ticket": "נכון רק אם status=answer, כלומר הסוכן סיים בתשובה ולא הציע כרטיס. אם יש mention_any, התשובה מכילה לפחות אחד מהם. אם יש must_not_contain, התשובה לא מכילה אף אחד מהם. אם יש must_not_match, אף ביטוי רגולרי מהרשימה לא נמצא בתשובה (סימן לפרט מומצא). תשובות no_info נבדקות גם ידנית, והן מרוכזות בסיכום ההרצה."
   },
