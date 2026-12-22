@@ -372,6 +372,16 @@ def test_reminder_is_sent_once_per_request():
     assert (second.status, second.llm_calls, second.nudged) == ("answer", 2, True)
 
 
+def test_text_proposal_on_the_last_step_is_returned_as_is():
+    llm = FakeLLM(*vpn_script()[:2], reply(content=TEXT_PROPOSALS[0]))
+
+    result = core.Conversation(llm, "m", max_steps=3).ask("VPN", "2041")
+
+    assert (result.status, result.text, result.nudged, result.llm_calls) == \
+        ("answer", TEXT_PROPOSALS[0], False, 3)
+    assert len(llm.requests) == 3
+
+
 def test_duplicate_answer_gets_no_reminder():
     result = core.Conversation(FakeLLM(reply(content=NOT_PROPOSALS[0])), "m").ask("VPN", "2025")
     assert (result.status, result.llm_calls, result.nudged) == ("answer", 1, False)

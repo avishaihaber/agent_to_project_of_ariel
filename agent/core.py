@@ -303,7 +303,8 @@ class Conversation:
             if not tool_calls:
                 if not text:  # בלי כלי ובלי טקסט אין לנציג מה לעשות, וזו לא תשובה
                     return done("empty", MESSAGES["empty"])
-                if not nudged and _looks_like_proposal(text):
+                # בקריאה האחרונה אין מקום לתשובה לתזכורת, אז הנציג מקבל את הטקסט כמו שהוא
+                if not nudged and calls < self.max_steps and _looks_like_proposal(text):
                     nudged = True
                     self.messages.append({"role": "user", "content": PROPOSAL_NUDGE})
                     continue
