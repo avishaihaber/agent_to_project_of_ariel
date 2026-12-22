@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import os
-import time
 from datetime import datetime
 
 import pandas as pd
@@ -22,7 +21,6 @@ from agent.core import PROVIDERS, ConfigError, Conversation, LLMConfig, load_con
 from tools import it_tools
 
 LANDING_PAGE_URL = ""  # יתמלא כשעמוד הנחיתה יעלה
-RETRY_WAIT_SECONDS = 8  # המתנה לפני ניסיון חוזר אחד כשהספק מחזיר 429
 EDITS_LOG = it_tools.RUNTIME_DIR / "proposal_edits.jsonl"  # הצעת הסוכן מול מה שהנציג אישר, לדוח
 
 # חמש דוגמאות שמראות את כל הטווח. מספרי העובדים והתיאורים מתוך eval/dataset.json
@@ -43,6 +41,9 @@ PRIORITY_COLORS = {
 }
 CATEGORY_NAMES = {"network": "רשת", "hardware": "חומרה", "software": "תוכנה",
                   "access": "הרשאות וגישה", "security": "אבטחת מידע"}
+# לפי CLAUDE.md ונתוני מאגר הידע: לכל קטגוריה צוות אחד
+CATEGORY_TEAMS = {"network": "Network", "hardware": "Desktop Support", "software": "App Support",
+                  "access": "IAM", "security": "Security"}
 TOOL_NAMES = {"get_employee": "בדיקת פרטי העובד", "search_kb": "חיפוש במאגר הידע",
               "get_open_tickets": "בדיקת פניות פתוחות", "create_ticket": "הצעת כרטיס"}
 ERROR_STATUSES = {"error", "rate_limited", "max_steps", "empty"}
@@ -112,6 +113,7 @@ def new_conversation(config: LLMConfig) -> None:
     st.session_state.conversation = Conversation(make_client(config), config.model)
     st.session_state.model_label = (config.provider, config.model)
     st.session_state.history = []  # מה שמוצג במסך: הודעות הנציג ותשובות הסוכן
+    st.session_state.proposal_context = []  # שלבי הסוכן של ההצעה הפתוחה
 
 
 # ---------- חלקי המסך ----------
@@ -149,27 +151,24 @@ def send(text: str, employee_id: str | None) -> None:
     if not text:
         st.warning("יש לכתוב תיאור של הפנייה.")
         return
-    if employee_id:
-        st.session_state.employee_id = employee_id  # להודעות המשך בצ'אט
     shown = f"עובד {employee_id}: {text}" if employee_id else text
     st.session_state.history.append({"role": "user", "text": shown})
 
     conversation: Conversation = st.session_state.conversation
     with st.spinner("הסוכן בודק..."):
-        result = _ask_with_retry(conversation, text, employee_id)
-    st.session_state.history.append({"role": "assistant", "result": result})
+        result = _ask(conversation, text, employee_id)
+    _add_answer(result, result.trace)
 
 
-def _ask_with_retry(conversation: Conversation, text: str, employee_id: str | None):
-    """שגיאת 429: ניסיון חוזר אחד אחרי המתנה קצרה, ואז הודעה מסודרת."""
-    before = len(conversation.messages)
+def _ask(conversation: Conversation, text: str, employee_id: str | None):
+    """שולח לסוכן ומחזיר תוצאה עם הודעה ברורה בעברית.
+
+    אין כאן ניסיון חוזר אחרי 429: הלקוח מ-make_client כבר מנסה שוב כל קריאה שנחסמה,
+    לפי הזמן שהספק מבקש. התחלת הסבב מחדש הייתה שולחת את כל הטוקנים שוב, ועלולה
+    לשבור את ההיסטוריה כשהייתה הצעה פתוחה (הערה מהסקירה של #12).
+    """
     try:
         result = conversation.ask(text, employee_id)
-        if result.status == "rate_limited":
-            # מחזירים את ההיסטוריה למצב שלפני הבקשה, כדי שהפנייה לא תישלח פעמיים
-            del conversation.messages[before:]
-            time.sleep(RETRY_WAIT_SECONDS)
-            result = conversation.ask(text, employee_id)
         if result.status == "rate_limited":
             result.text = "הגענו למגבלת הקריאות של הספק. נסו שוב בעוד דקה, או החליפו מודל בסרגל הצד."
         elif result.status in ("answer", "empty") and not result.text:
@@ -178,6 +177,22 @@ def _ask_with_retry(conversation: Conversation, text: str, employee_id: str | No
     except Exception:  # רשת ביטחון: הנציג רואה הודעה בעברית, לא traceback
         from agent.core import AgentResult
         return AgentResult("error", "אירעה שגיאה לא צפויה. כדאי לנסות שוב, או להתחיל שיחה חדשה.")
+
+
+def _add_answer(result, context: list[dict]) -> None:
+    """שומר תשובה בהיסטוריה, יחד עם מה שצריך כדי להציג אותה בדיוק כך גם בהמשך.
+
+    context: שלבי הסוכן שמהם בונים את הכרטיס (פרטי עובד, מאמר, תקלה רחבה).
+    similar: הפניות הדומות ברגע התשובה. נשמרות פעם אחת, כדי שכרטיס ישן לא ישתנה
+    אחרי שנפתח כרטיס חדש, והכרטיס החדש לא יופיע כ"פנייה דומה" להצעה של עצמו.
+    """
+    similar = None
+    if result.proposal:
+        employee = _tool_result(context, "get_employee") or {}
+        similar = similar_tickets(employee, result.proposal)
+        if result.status == "pending_confirmation":
+            st.session_state.proposal_context = context
+    st.session_state.history.append({"role": "assistant", "result": result, "context": context, "similar": similar})
 
 
 def decide(approved: bool, proposal: dict, edits: dict) -> None:
@@ -191,7 +206,9 @@ def decide(approved: bool, proposal: dict, edits: dict) -> None:
         result = AgentResult("error", "אירעה שגיאה לא צפויה, והכרטיס לא נפתח. כדאי לנסות שוב.")
     if approved and result.status == "created":
         _log_edits(proposal, {**proposal, **changed})
-    st.session_state.history.append({"role": "assistant", "result": result})
+    # כשהכתיבה נכשלה, ההצעה מוצגת שוב עם פרטי ההצעה המקורית (עובד, מחלקה, תקלה רחבה)
+    context = st.session_state.get("proposal_context", []) + result.trace
+    _add_answer(result, context)
 
 
 def _log_edits(proposal: dict, final: dict) -> None:
@@ -216,7 +233,8 @@ def _tool_result(trace: list[dict], name: str):
     return None
 
 
-def show_result(result, *, is_latest: bool) -> None:
+def show_result(entry: dict, *, is_latest: bool) -> None:
+    result = entry["result"]
     if result.status in ERROR_STATUSES:
         st.error(result.text)
     elif result.status == "created":
@@ -226,20 +244,18 @@ def show_result(result, *, is_latest: bool) -> None:
     elif result.text and result.text != (result.proposal or {}).get("reason"):
         st.markdown(result.text)  # כשהטקסט הוא בדיוק הנימוק, הוא מוצג בכרטיס ולא פעמיים
 
-    if result.proposal and result.status == "pending_confirmation":
-        show_proposal(result, is_latest=is_latest)
-    elif result.proposal and result.status == "error":
-        # create_ticket נכשל אחרי אישור: ההצעה עדיין פתוחה, אפשר לתקן ולאשר שוב
-        show_proposal(result, is_latest=is_latest)
+    if result.proposal and result.status in ("pending_confirmation", "error"):
+        # error עם הצעה: create_ticket נכשל אחרי אישור. ההצעה עדיין פתוחה, אפשר לתקן ולאשר שוב
+        show_proposal(result.proposal, entry.get("context", result.trace), entry.get("similar") or [],
+                      is_latest=is_latest)
 
     if result.trace:
         show_steps(result.trace)
 
 
-def show_proposal(result, *, is_latest: bool) -> None:
-    proposal = result.proposal
-    employee = _tool_result(result.trace, "get_employee") or {}
-    tickets = _tool_result(result.trace, "get_open_tickets") or {}
+def show_proposal(proposal: dict, context: list[dict], similar: list[dict], *, is_latest: bool) -> None:
+    employee = _tool_result(context, "get_employee") or {}
+    tickets = _tool_result(context, "get_open_tickets") or {}
 
     # פס אדום: מחלקת העובד מופיעה ב-suspected_outages באותה קטגוריה
     for outage in tickets.get("suspected_outages", []):
@@ -263,14 +279,13 @@ def show_proposal(result, *, is_latest: bool) -> None:
 </div>""", unsafe_allow_html=True)
 
     # "נסו קודם": המאמר שהסוכן בחר, או הראשון בתוצאות החיפוש
-    articles = _tool_result(result.trace, "search_kb") or []
+    articles = _tool_result(context, "search_kb") or []
     if isinstance(articles, list) and articles:
         article = next((a for a in articles if a.get("id") == proposal.get("kb_id")), articles[0])
         with st.container(border=True):
             st.markdown(f"**💡 נסו קודם: {article.get('title', '')}** ({article.get('id', '')})")
             st.markdown(article.get("solution", ""))
 
-    similar = similar_tickets(employee, proposal)
     if similar:
         st.markdown(f"**פניות פתוחות דומות ({len(similar)})**")
         columns = {"ticket_id": "מספר", "created_at": "נפתחה", "department": "מחלקה",
@@ -305,10 +320,17 @@ def approval_form(proposal: dict) -> None:
         priority = col2.selectbox("עדיפות", it_tools.PRIORITIES, index=_index(it_tools.PRIORITIES, proposal.get("priority")))
         team = col3.selectbox("צוות מטפל", it_tools.TEAMS, index=_index(it_tools.TEAMS, proposal.get("team")))
         summary = st.text_area("תקציר", value=proposal.get("summary", ""), height=80)
+        mismatch_ok = st.checkbox("הצוות לא תואם לקטגוריה, ובכל זאת לפתוח", value=False,
+                                  help="לפי CLAUDE.md הצוות נגזר מהקטגוריה. סמנו רק אם זה מכוון.")
         approve_col, cancel_col = st.columns(2)
         approve = approve_col.form_submit_button("✅ אשר ופתח כרטיס", type="primary", use_container_width=True)
         cancel = cancel_col.form_submit_button("❌ בטל", use_container_width=True)
     edits = {"category": category, "priority": priority, "team": team, "summary": summary.strip()}
+    expected = CATEGORY_TEAMS.get(category)
+    if approve and team != expected and not mismatch_ok:
+        st.warning(f"לקטגוריה {CATEGORY_NAMES[category]} מתאים הצוות {expected}, ונבחר {team}. "
+                   "אפשר לתקן את הצוות, או לסמן את התיבה ולאשר שוב.")
+        return
     if approve or cancel:
         decide(approve, proposal, edits)
         st.rerun()
@@ -361,7 +383,7 @@ def triage_tab() -> None:
                 st.markdown(entry["text"])
         else:
             with st.chat_message("assistant"):
-                show_result(entry["result"], is_latest=position == len(history) - 1)
+                show_result(entry, is_latest=position == len(history) - 1)
 
     # שאלות הבהרה ותשובות המשך, באותה שיחה ועל אותו עובד
     follow_up = st.chat_input("תשובה לסוכן או שאלת המשך")
