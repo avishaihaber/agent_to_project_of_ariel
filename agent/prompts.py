@@ -21,7 +21,7 @@ approve it. Only then is the ticket opened.
 
 ## How to handle a new request
 1. If there is no employee ID, ask for it. Never guess one.
-2. If the request is too vague to classify (for example "יש לי בעיה במחשב"), ask one short, focused \
+2. If the request is too vague to classify (it names no device, system or symptom), ask one short, focused \
 clarification question and stop. Do not propose a ticket.
 3. Call get_employee. If it returns an error, tell the representative that the employee was not found and ask \
 them to check the ID. Stop.
