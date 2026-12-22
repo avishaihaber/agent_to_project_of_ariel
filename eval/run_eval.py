@@ -161,6 +161,7 @@ def summarize(records: list[dict], provider: str, model: str, expected_runs: int
         "llm_calls_per_request": round(calls / n, 2) if n else 0.0,
         # "attempts" הוא השדה בקבצים מלפני 21.12, שבהם הפנייה כולה רצה מחדש
         "rate_limit_retries": sum(r.get("rate_limit_retries", r.get("attempts", 1) - 1) for r in records),
+        "nudged": sum(r.get("nudged", False) for r in records),
         "tokens_total": tokens,
         "tokens_per_request": round(tokens / n) if n else 0,
         "seconds_per_request": round(sum(r["seconds"] for r in records) / n, 2) if n else 0.0,
@@ -243,6 +244,7 @@ def run_case(client, model: str, case: dict, repeat: int, sleep_fn=time.sleep) -
         "tokens": result.tokens,
         "seconds": round(seconds, 2),  # בלי זמני ההמתנה למכסה
         "error_detail": result.error_detail,
+        "nudged": result.nudged,  # המודל כתב הצעה כטקסט וקיבל תזכורת אחת לקרוא ל-create_ticket
     }
 
 
@@ -291,7 +293,13 @@ def real_client(provider: str, model: str):
 
 
 def prompt_hash() -> str:
-    return hashlib.sha256(SYSTEM_PROMPT.encode("utf-8")).hexdigest()[:12]
+    """כל מה שנשלח למודל מלבד הפנייה: הפרומפט, הגדרות הכלים וההודעה על הצעה בטקסט.
+
+    גם הגדרות הכלים משפיעות על התשובות (למשל התיאור של reason). אם משהו מהם משתנה
+    באמצע הרצה של כמה ימים, --resume נחסם ולא מערבב תוצאות משתי גרסאות.
+    """
+    sent = SYSTEM_PROMPT + json.dumps(core.TOOLS, ensure_ascii=False, sort_keys=True) + core.PROPOSAL_NUDGE
+    return hashlib.sha256(sent.encode("utf-8")).hexdigest()[:12]
 
 
 def run(models: list[tuple[str, str]], cases: list[dict], *, repeats: int = 1, client_factory=real_client,
@@ -370,7 +378,7 @@ def resume(stamp: str, *, results_dir: Path = RESULTS_DIR, **kwargs) -> dict:
         raise EvalError(f"לא נמצאה הרצה {stamp} ב-{results_dir}")
     meta = json.loads(summary_path.read_text(encoding="utf-8"))["meta"]
     if meta["prompt_sha256"] != prompt_hash():
-        raise EvalError("הפרומפט השתנה מאז תחילת ההרצה. תוצאות משתי גרסאות לא מתערבבות: צריך הרצה חדשה.")
+        raise EvalError("הפרומפט או הגדרות הכלים השתנו מאז תחילת ההרצה. תוצאות משתי גרסאות לא מתערבבות: צריך הרצה חדשה.")
     dataset, cases = load_cases()
     if meta["dataset_version"] != dataset.get("version"):
         raise EvalError("גרסת המערך השתנתה מאז תחילת ההרצה. צריך הרצה חדשה.")

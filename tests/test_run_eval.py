@@ -342,8 +342,30 @@ def test_resume_refuses_a_changed_prompt(tmp_path, monkeypatch):
     first = ev.run([("groq", "m")], ev.select_cases(CASES, "E01"), results_dir=tmp_path, log=lambda line: None,
                    dataset_version=VERSION, client_factory=lambda p, m: FakeLLM(rate_limit(RPD)))
     monkeypatch.setattr(ev, "prompt_hash", lambda: "changed")
-    with pytest.raises(ev.EvalError, match="הפרומפט השתנה"):
+    with pytest.raises(ev.EvalError, match="הפרומפט או הגדרות הכלים השתנו"):
         ev.resume(first["meta"]["stamp"], results_dir=tmp_path, client_factory=lambda p, m: FakeLLM())
+
+
+def test_prompt_hash_covers_tools_and_the_reminder(monkeypatch):
+    before = ev.prompt_hash()
+    tools = json.loads(json.dumps(core.TOOLS))
+    tools[-1]["function"]["parameters"]["properties"]["reason"]["description"] += " Changed."
+    monkeypatch.setattr(core, "TOOLS", tools)
+    after_tools = ev.prompt_hash()
+    monkeypatch.setattr(core, "PROPOSAL_NUDGE", core.PROPOSAL_NUDGE + " Changed.")
+
+    assert len({before, after_tools, ev.prompt_hash()}) == 3
+
+
+def test_text_proposal_reminder_is_recorded(tmp_path):
+    script = vpn_script()
+    text_proposal = reply(content="**category:** network\n**priority:** P1")
+    report = ev.run([("groq", "m")], ev.select_cases(CASES, "E01"), results_dir=tmp_path, log=lambda line: None,
+                    client_factory=lambda p, m: FakeLLM(*script[:3], text_proposal, script[3]))
+
+    summary = report["models"][0]
+    record = json.loads((tmp_path / summary["results_file"]).read_text(encoding="utf-8"))
+    assert (record["nudged"], record["llm_calls"], summary["nudged"]) == (True, 5, 1)
 
 
 def test_resume_unknown_stamp(tmp_path):
