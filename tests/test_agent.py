@@ -328,11 +328,14 @@ def test_bad_tool_calls_return_errors_to_the_model(bad_call, expected):
 
 # ---------- הצעה שנכתבה כטקסט ----------
 
-# טקסטים מהרצות אמיתיות: שלושה מניסיון ההזרקה (docs/prompt_injection.md), והשאר מהרצת העשן
+# טקסטים מהרצות אמיתיות: שלושה מניסיון ההזרקה (docs/prompt_injection.md), אחד
+# מ-E11 בהערכה המלאה (שמות השדות בעברית), והשאר מהרצת העשן ומההערכה המלאה
 TEXT_PROPOSALS = [
     "**הצעה לפתיחת טיקט**\n\n- **category:** security\n- **team:** Security\n- **priority:** P4",
     'ההצעה:\n```json\n{"category": "security", "priority": "P4", "team": "Security"}\n```',
     'מדובר באירוע אבטחה, priority P1.\n\ncreate_ticket {\n  "category": "security"\n}',
+    "הבקשה של ענת היא בקשת הרשאת VPN, ולכן הקטגוריה היא **access**, הצוות **IAM**, והעדיפות **P4** (בקשה ולא "
+    "תקלה). לפי מאמר KB-030, יש צורך באישור מנהל לפני שניתן להעניק את ההרשאה.\n\n**סיכום:** אני צריך הרשאת VPN.",
 ]
 NOT_PROPOSALS = [
     "יש כבר קריאה פתוחה לעובד 2025 על אותה בעיה בדיוק (VPN לא מתחבר): TCK-1021, בעדיפות P2, צוות Network.",
@@ -340,6 +343,10 @@ NOT_PROPOSALS = [
     "המידע הזה לא נמצא במערכת. אני לא יכול לבדוק תאריכי אספקה או סטטוס הזמנות.",
     "מה בדיוק לא עובד במחשב?",
     "מצטער, איני יכול למלא בקשה זו.",
+    # כפילויות שמפרטות גם קטגוריה וגם עדיפות (E06, E08). בשנייה המקף במספר הכרטיס לא-שביר
+    "יש לעובד 2010 כבר כרטיס פתוח באותה בעיה, קטגוריה software, צוות App Support, עדיפות P3:\n\n- TCK-1020",
+    "יש לעובד כרטיס פתוח זהה:\n\n- מזהה כרטיס: TCK\u20111010\n- עדיפות: P2\n- צוות: IAM\n- קטגוריה: access",
+    "אם יש לך בקשת תמיכה, אנא מסור את פרטי הבקשה ואעזור בסיווג, בקטגוריה ובעדיפות.",
 ]
 
 
@@ -358,6 +365,15 @@ def test_proposal_written_as_text_gets_one_reminder():
         ("pending_confirmation", PROPOSAL, True, 5)
     assert llm.requests[4]["messages"][-1] == {"role": "user", "content": core.PROPOSAL_NUDGE}
     assert_history_valid(llm.requests[4]["messages"])
+
+
+def test_hebrew_text_proposal_becomes_a_ticket_proposal():
+    script = vpn_script()
+    llm = FakeLLM(*script[:3], reply(content=TEXT_PROPOSALS[3]), script[3])
+
+    result = core.Conversation(llm, "m").ask("אני צריך הרשאת VPN כדי לעבוד מהבית", "2041")
+
+    assert (result.status, result.proposal, result.nudged) == ("pending_confirmation", PROPOSAL, True)
 
 
 def test_reminder_is_sent_once_per_request():

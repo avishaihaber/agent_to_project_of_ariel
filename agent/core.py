@@ -411,14 +411,21 @@ def _check_proposal(args: dict) -> tuple[dict, str | None]:
 
 
 def _looks_like_proposal(text: str) -> bool:
-    """הצעה שנכתבה כטקסט: create_ticket מופיע בטקסט, או שמות השדות category ו-priority יחד.
+    """הצעה שנכתבה כטקסט. מספיק אחד מאלה:
 
-    תשובה על כפילות, שאלת הבהרה או "אין מידע במערכת" נכתבות בעברית עם הערכים בלבד
-    (למשל "בעדיפות P3, צוות Desktop Support"), ולכן לא נתפסות. נבדק מול כל התשובות
-    שנשמרו מהרצות אמיתיות ב-eval/results.
+    - create_ticket מופיע בטקסט.
+    - שמות השדות category ו-priority יחד.
+    - קטגוריה ועדיפות בעברית עם ערך (P1 עד P4), בלי מספר כרטיס. כך נכשלה E11 בהערכה
+      המלאה. תשובה על כפילות מפרטת לפעמים אותם שדות, אבל תמיד עם מספר הכרטיס הקיים.
+
+    נבדק מול כל התשובות שנשמרו מהרצות אמיתיות ב-eval/results. זיהוי שגוי עולה קריאה
+    אחת נוספת למודל, כי התזכורת מבקשת לחזור על התשובה אם אין הצעה.
     """
     lowered = text.lower()
-    return WRITE_TOOL in lowered or bool(re.search(r"\bcategory\b", lowered) and re.search(r"\bpriority\b", lowered))
+    if WRITE_TOOL in lowered or (re.search(r"\bcategory\b", lowered) and re.search(r"\bpriority\b", lowered)):
+        return True
+    return ("קטגורי" in text and "עדיפות" in text and bool(re.search(r"\bp[1-4]\b", lowered))
+            and "tck" not in lowered)
 
 
 def _describe(proposal: dict) -> str:
