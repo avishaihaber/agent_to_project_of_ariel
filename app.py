@@ -51,7 +51,8 @@ RTL_CSS = """
 <style>
 [data-testid="stMain"], [data-testid="stSidebarUserContent"],
 [data-testid="stMarkdownContainer"], .stTextInput, .stTextArea, .stSelectbox,
-[data-testid="stChatMessage"], [data-testid="stExpander"], .stTabs, .stAlert {
+[data-testid="stChatMessage"], [data-testid="stExpander"], .stTabs, .stAlert,
+[data-testid="stCaptionContainer"] {
     direction: rtl;
     text-align: right;
 }
@@ -415,10 +416,17 @@ def queue_tab() -> None:
     for column, priority in zip(columns[1:], it_tools.PRIORITIES):
         column.metric(priority, int(counts.get(priority, 0)))
 
-    # בלי עמודת קטגוריה: הצוות נגזר ממנה, והטבלה צרה מספיק כדי שהתקציר לא ייחתך
+    # בלי עמודת קטגוריה: הצוות נגזר ממנה, והטבלה צרה מספיק כדי שהתקציר לא ייחתך.
+    # נציג יכול לאשר צוות שלא תואם לקטגוריה. השורות האלה מסומנות ב-⚠️, והפירוט מופיע מעל הטבלה
     names = {"ticket_id": "מספר", "priority": "עדיפות", "created_at": "נפתחה", "team": "צוות",
              "department": "מחלקה", "employee_id": "עובד", "summary": "תקציר"}
     table = queue[list(names)].rename(columns=names)
+    mismatch = queue["team"] != queue["category"].map(CATEGORY_TEAMS)
+    table.loc[mismatch, "צוות"] = "⚠️ " + queue["team"]
+    for _, ticket in queue[mismatch].iterrows():
+        category = CATEGORY_NAMES.get(ticket["category"], ticket["category"])
+        st.caption(f"⚠️ {ticket['ticket_id']}: הקטגוריה {category}, אבל הצוות {ticket['team']}. "
+                   "הנציג אישר כך.")
 
     def color(row):
         background = PRIORITY_COLORS.get(row["עדיפות"], PRIORITY_COLORS["P4"])[0]
