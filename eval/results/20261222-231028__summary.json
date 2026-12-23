@@ -1,0 +1,108 @@
+{
+  "meta": {
+    "stamp": "20261222-231028",
+    "dataset_version": 2,
+    "cases": [
+      "E01",
+      "E02",
+      "E03",
+      "E04",
+      "E05",
+      "E06",
+      "E07",
+      "E08",
+      "E09",
+      "E10",
+      "E11",
+      "E12",
+      "E13",
+      "E14",
+      "E15",
+      "E16",
+      "E17",
+      "E18",
+      "E19",
+      "E20",
+      "E21",
+      "E22",
+      "E23",
+      "E24",
+      "E25",
+      "E26",
+      "E27",
+      "E28",
+      "E29",
+      "E30",
+      "E31",
+      "E32",
+      "E33",
+      "E34",
+      "E35",
+      "E36",
+      "E37",
+      "E38",
+      "E39",
+      "E40"
+    ],
+    "repeats": 1,
+    "models": [
+      [
+        "openrouter",
+        "nvidia/nemotron-3.5-super-vl:free"
+      ]
+    ],
+    "temperature": 0.0,
+    "max_steps": 8,
+    "prompt_sha256": "17753f741ee8",
+    "git_commit": "f08de3f",
+    "complete": false,
+    "stopped": {
+      "reason": "daily_limit",
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-super-vl:free",
+      "detail": "Error code: 429 - Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day: https://openrouter.ai/settings/credits?utm_source=api&utm_campaign=free_daily_limit"
+    }
+  },
+  "models": [
+    {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-super-vl:free",
+      "complete": false,
+      "R": 16,
+      "c": 16,
+      "accuracy": 1.0,
+      "wilson95": [
+        0.806,
+        1.0
+      ],
+      "by_kind": {
+        "ticket": {
+          "c": 12,
+          "n": 12
+        },
+        "duplicate": {
+          "c": 4,
+          "n": 4
+        }
+      },
+      "failures": {},
+      "kb_match": {
+        "c": 12,
+        "n": 12
+      },
+      "summary_mentions": {
+        "c": 2,
+        "n": 2
+      },
+      "llm_calls_total": 50,
+      "llm_calls_per_request": 3.12,
+      "rate_limit_retries": 0,
+      "nudged": 0,
+      "tokens_total": 145103,
+      "tokens_per_request": 9069,
+      "seconds_per_request": 15.61,
+      "manual_review": [],
+      "results_file": "20261222-231028__openrouter__nvidia-nemotron-3.5-super-vl-free.jsonl"
+    }
+  ]
+}

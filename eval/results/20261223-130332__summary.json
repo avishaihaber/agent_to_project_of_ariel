@@ -1,0 +1,77 @@
+{
+  "meta": {
+    "stamp": "20261223-130332",
+    "dataset_version": 2,
+    "cases": [
+      "E25",
+      "E26",
+      "E27",
+      "E28",
+      "E29",
+      "E30",
+      "E31",
+      "E32"
+    ],
+    "repeats": 1,
+    "models": [
+      [
+        "groq",
+        "openai/gpt-oss-120b"
+      ]
+    ],
+    "temperature": 0.0,
+    "max_steps": 8,
+    "prompt_sha256": "17753f741ee8",
+    "git_commit": "896fe73",
+    "complete": true,
+    "stopped": null
+  },
+  "models": [
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "complete": true,
+      "R": 8,
+      "c": 8,
+      "accuracy": 1.0,
+      "wilson95": [
+        0.676,
+        1.0
+      ],
+      "by_kind": {
+        "ticket": {
+          "c": 7,
+          "n": 7
+        },
+        "no_info": {
+          "c": 1,
+          "n": 1
+        }
+      },
+      "failures": {},
+      "kb_match": {
+        "c": 7,
+        "n": 7
+      },
+      "summary_mentions": {
+        "c": 0,
+        "n": 0
+      },
+      "llm_calls_total": 48,
+      "llm_calls_per_request": 6.0,
+      "rate_limit_retries": 19,
+      "nudged": 0,
+      "tokens_total": 72253,
+      "tokens_per_request": 9032,
+      "seconds_per_request": 2.62,
+      "manual_review": [
+        {
+          "id": "E32",
+          "repeat": 1,
+          "text": "המידע על תאריך ההגעה של מחשב חדש אינו נמצא במערכת שלנו, ולכן איננו יכולים לספק תשובה. אם יש לך בעיה טכנית אחרת, אשמח לעזור."
+        }
+      ],
+      "results_file": "20261223-130332__groq__openai-gpt-oss-120b.jsonl"
+    }
+  ]
+}
