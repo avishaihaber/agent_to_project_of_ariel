@@ -20,7 +20,7 @@ from dotenv import load_dotenv
 from agent.core import CATEGORY_TEAMS, ConfigError, Conversation, LLMConfig, config_for, make_client
 from tools import it_tools
 
-LANDING_PAGE_URL = ""  # יתמלא כשעמוד הנחיתה יעלה
+LANDING_PAGE_URL = "https://avishaihaber.github.io/agent_to_project_of_ariel/"
 EDITS_LOG = it_tools.RUNTIME_DIR / "proposal_edits.jsonl"  # הצעת הסוכן מול מה שהנציג אישר, לדוח
 
 # חמש דוגמאות שמראות את כל הטווח. מספרי העובדים והתיאורים מתוך eval/dataset.json
