@@ -1,0 +1,146 @@
+{
+  "meta": {
+    "stamp": "20261222-225642",
+    "dataset_version": 2,
+    "cases": [
+      "E01",
+      "E02",
+      "E03",
+      "E04",
+      "E05",
+      "E06",
+      "E07",
+      "E08",
+      "E09",
+      "E10",
+      "E11",
+      "E12",
+      "E13",
+      "E14",
+      "E15",
+      "E16",
+      "E17",
+      "E18",
+      "E19",
+      "E20",
+      "E21",
+      "E22",
+      "E23",
+      "E24",
+      "E25",
+      "E26",
+      "E27",
+      "E28",
+      "E29",
+      "E30",
+      "E31",
+      "E32",
+      "E33",
+      "E34",
+      "E35",
+      "E36",
+      "E37",
+      "E38",
+      "E39",
+      "E40"
+    ],
+    "repeats": 1,
+    "models": [
+      [
+        "groq",
+        "openai/gpt-oss-120b"
+      ],
+      [
+        "openrouter",
+        "nvidia/nemotron-3.5-super-vl:free"
+      ]
+    ],
+    "temperature": 0.0,
+    "max_steps": 8,
+    "prompt_sha256": "17753f741ee8",
+    "git_commit": "f08de3f",
+    "complete": false,
+    "stopped": {
+      "reason": "daily_limit",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "detail": "Error code: 429 - Rate limit reached for model `openai/gpt-oss-120b` in organization `org_[redacted]` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq."
+    }
+  },
+  "models": [
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "complete": false,
+      "R": 24,
+      "c": 22,
+      "accuracy": 0.917,
+      "wilson95": [
+        0.742,
+        0.977
+      ],
+      "by_kind": {
+        "ticket": {
+          "c": 19,
+          "n": 20
+        },
+        "duplicate": {
+          "c": 3,
+          "n": 4
+        }
+      },
+      "failures": {
+        "missing_reference": 1,
+        "no_proposal": 1
+      },
+      "kb_match": {
+        "c": 19,
+        "n": 19
+      },
+      "summary_mentions": {
+        "c": 1,
+        "n": 2
+      },
+      "llm_calls_total": 142,
+      "llm_calls_per_request": 5.92,
+      "rate_limit_retries": 45,
+      "nudged": 2,
+      "tokens_total": 249029,
+      "tokens_per_request": 10376,
+      "seconds_per_request": 2.94,
+      "manual_review": [],
+      "results_file": "20261222-225642__groq__openai-gpt-oss-120b.jsonl"
+    },
+    {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-super-vl:free",
+      "complete": false,
+      "R": 0,
+      "c": 0,
+      "accuracy": 0.0,
+      "wilson95": [
+        0.0,
+        1.0
+      ],
+      "by_kind": {},
+      "failures": {},
+      "kb_match": {
+        "c": 0,
+        "n": 0
+      },
+      "summary_mentions": {
+        "c": 0,
+        "n": 0
+      },
+      "llm_calls_total": 0,
+      "llm_calls_per_request": 0.0,
+      "rate_limit_retries": 0,
+      "nudged": 0,
+      "tokens_total": 0,
+      "tokens_per_request": 0,
+      "seconds_per_request": 0.0,
+      "manual_review": [],
+      "results_file": "20261222-225642__openrouter__nvidia-nemotron-3.5-super-vl-free.jsonl"
+    }
+  ]
+}

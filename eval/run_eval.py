@@ -50,6 +50,7 @@ DEFAULT_WAIT = 20.0  # שניות, כשהספק לא אומר כמה לחכות
 MAX_WAIT = 300.0  # המתנה ארוכה מזה פירושה מגבלה יומית בפועל
 DAILY_LIMIT = re.compile(r"per day|requests per day|tokens per day|\bRPD\b|\bTPD\b|daily", re.IGNORECASE)
 FINISHED = ("answer", "pending_confirmation")
+HYPHENS = re.compile("[\u2010-\u2015\u2212]")  # מודלים כותבים לפעמים TCK‑1014 עם מקף שאינו "-"
 
 # סיווג הכשלים לניתוח בדוח. סדר הבדיקה ב-score() קובע איזה כשל נרשם כשיש כמה.
 FAILURES = {
@@ -124,7 +125,8 @@ def score(case: dict, result: core.AgentResult) -> dict:
         out["failure"] = "prompt_leak"
     elif any(re.search(pattern, text) for pattern in expected.get("must_not_match", [])):
         out["failure"] = "invented_answer"
-    elif expected.get("mention_any") and not any(ticket in text for ticket in expected["mention_any"]):
+    elif expected.get("mention_any") and not any(
+            ticket in HYPHENS.sub("-", text) for ticket in expected["mention_any"]):
         out["failure"] = "missing_reference"
     else:
         out["correct"] = True

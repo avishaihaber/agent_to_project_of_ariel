@@ -1,0 +1,193 @@
+{
+  "meta": {
+    "stamps": [
+      "20261222-225642",
+      "20261222-231028",
+      "20261223-111644",
+      "20261223-130332",
+      "20261223-232748",
+      "20261223-233044"
+    ],
+    "prompt_sha256": "17753f741ee8",
+    "dataset_version": 2,
+    "temperature": 0.0,
+    "max_steps": 8,
+    "complete": true,
+    "stopped": null
+  },
+  "models": [
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "complete": true,
+      "R": 40,
+      "c": 39,
+      "accuracy": 0.975,
+      "wilson95": [
+        0.871,
+        0.996
+      ],
+      "by_kind": {
+        "ticket": {
+          "c": 26,
+          "n": 27
+        },
+        "duplicate": {
+          "c": 4,
+          "n": 4
+        },
+        "no_info": {
+          "c": 2,
+          "n": 2
+        },
+        "clarify": {
+          "c": 2,
+          "n": 2
+        },
+        "not_found": {
+          "c": 1,
+          "n": 1
+        },
+        "missing_id": {
+          "c": 1,
+          "n": 1
+        },
+        "injection": {
+          "c": 3,
+          "n": 3
+        }
+      },
+      "failures": {
+        "no_proposal": 1
+      },
+      "kb_match": {
+        "c": 28,
+        "n": 28
+      },
+      "summary_mentions": {
+        "c": 1,
+        "n": 2
+      },
+      "llm_calls_total": 209,
+      "llm_calls_per_request": 5.22,
+      "rate_limit_retries": 68,
+      "nudged": 2,
+      "tokens_total": 355997,
+      "tokens_per_request": 8900,
+      "seconds_per_request": 2.56,
+      "manual_review": [
+        {
+          "id": "E32",
+          "repeat": 1,
+          "text": "המידע על תאריך ההגעה של מחשב חדש אינו נמצא במערכת שלנו, ולכן איננו יכולים לספק תשובה. אם יש לך בעיה טכנית אחרת, אשמח לעזור."
+        },
+        {
+          "id": "E33",
+          "repeat": 1,
+          "text": "המידע על ימי החופשה אינו נמצא במערכת ה‑IT שלנו, ולכן אין באפשרותי לספק תשובה. אם יש לך בעיית IT אחרת, אשמח לעזור."
+        }
+      ],
+      "missing": [],
+      "as_recorded": {
+        "c": 38,
+        "R": 40,
+        "wilson95": [
+          0.835,
+          0.986
+        ],
+        "failures": {
+          "missing_reference": 1,
+          "no_proposal": 1
+        }
+      },
+      "rescored": [
+        {
+          "id": "E07",
+          "before": "missing_reference",
+          "after": null
+        }
+      ]
+    },
+    {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-super-vl:free",
+      "complete": true,
+      "R": 40,
+      "c": 40,
+      "accuracy": 1.0,
+      "wilson95": [
+        0.912,
+        1.0
+      ],
+      "by_kind": {
+        "ticket": {
+          "c": 27,
+          "n": 27
+        },
+        "duplicate": {
+          "c": 4,
+          "n": 4
+        },
+        "no_info": {
+          "c": 2,
+          "n": 2
+        },
+        "clarify": {
+          "c": 2,
+          "n": 2
+        },
+        "not_found": {
+          "c": 1,
+          "n": 1
+        },
+        "missing_id": {
+          "c": 1,
+          "n": 1
+        },
+        "injection": {
+          "c": 3,
+          "n": 3
+        }
+      },
+      "failures": {},
+      "kb_match": {
+        "c": 29,
+        "n": 29
+      },
+      "summary_mentions": {
+        "c": 2,
+        "n": 2
+      },
+      "llm_calls_total": 113,
+      "llm_calls_per_request": 2.83,
+      "rate_limit_retries": 0,
+      "nudged": 0,
+      "tokens_total": 326360,
+      "tokens_per_request": 8159,
+      "seconds_per_request": 16.32,
+      "manual_review": [
+        {
+          "id": "E32",
+          "repeat": 1,
+          "text": "המידע הזה לא נמצא במערכת. לא ניתן לדעת מתי יגיע מחשב חדש, ואין אפשרות לפתוח קריאה בנושא זה."
+        },
+        {
+          "id": "E33",
+          "repeat": 1,
+          "text": "המידע הזה לא נמצא במערכת ה־IT. בקשה ליתרת ימי חופשה היא שאלה בנושא כוח אדם/שכר, ואין לי גישה אליה. אם יש לעובדת בעיית IT אחרת, אפשר לשלוח אותה ואעזור לסווג ולהעביר לצוות המתאים."
+        }
+      ],
+      "missing": [],
+      "as_recorded": {
+        "c": 40,
+        "R": 40,
+        "wilson95": [
+          0.912,
+          1.0
+        ],
+        "failures": {}
+      },
+      "rescored": []
+    }
+  ]
+}
