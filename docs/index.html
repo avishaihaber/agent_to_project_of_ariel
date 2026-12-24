@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>סוכן AI לטריאז' פניות IT</title>
+  <meta name="description" content="סוכן שעוזר לנציג helpdesk להחליט מה עושים עם פניית IT: קטגוריה, עדיפות וצוות, וכרטיס שנפתח רק אחרי אישור הנציג.">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.1/css/bulma.min.css">
+  <link rel="stylesheet" href="static/css/index.css">
+  <style>
+    body { direction: rtl; text-align: right; font-family: "Segoe UI", Arial, sans-serif; }
+    .hero .title, .hero .subtitle, .publication-authors { text-align: center; }
+    .content ol, .content ul { margin-right: 1.5em; margin-left: 0; }
+    code, pre, .ltr { direction: ltr; unicode-bidi: embed; }
+    .priority { display: inline-block; padding: 2px 10px; border-radius: 6px; font-weight: 700; }
+    .p1 { background: #fde8e8; color: #b3261e; } .p2 { background: #fff0e0; color: #b35c00; }
+    .p3 { background: #fff9db; color: #7a6100; } .p4 { background: #f1f3f4; color: #3c4043; }
+    .placeholder { border: 2px dashed #bbb; border-radius: 10px; padding: 2.5rem 1rem; text-align: center; color: #777; }
+    .shot { max-width: 100%; height: auto; border: 1px solid #ddd; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+    .tool-card { height: 100%; }
+    .footer .content { text-align: center; }
+  </style>
+</head>
+<body>
+
+<section class="hero">
+  <div class="hero-body">
+    <div class="container is-max-desktop has-text-centered">
+      <h1 class="title is-1 publication-title">סוכן AI לטריאז' פניות IT</h1>
+      <p class="subtitle is-5">מספר עובד ותיאור תקלה נכנסים. קטגוריה, עדיפות, צוות ופתרון ראשוני יוצאים.<br>כרטיס נפתח רק אחרי שהנציג מאשר.</p>
+      <div class="is-size-5 publication-authors">אבישי הברמן · בנימין בראונר · שלומי בדיחי</div>
+      <div class="is-size-6 publication-authors">פרויקט גמר · 2026–2027</div>
+
+      <div class="publication-links" style="margin-top:1.5rem">
+        <a href="https://agenttoprojectofariel-aef8ldzwxqbwwd3wqxzfl6.streamlit.app/" target="_blank" rel="noopener" class="button is-dark is-rounded"><span>דמו חי</span></a>
+        <a href="https://github.com/avishaihaber/agent_to_project_of_ariel" target="_blank" rel="noopener" class="button is-dark is-rounded"><span>קוד ב-GitHub</span></a>
+        <!-- TODO: קישור לדוח ה-PDF -->
+        <a href="#report" class="button is-dark is-rounded"><span>הדוח (בקרוב)</span></a>
+        <a href="#video" class="button is-dark is-rounded"><span>סרטון</span></a>
+        <!-- TODO: קובץ המצגת, למשל static/pdfs/slides.pdf -->
+        <a href="#slides" class="button is-dark is-rounded"><span>מצגת (בקרוב)</span></a>
+      </div>
+      <p class="is-size-6 mt-3">⏳ שימו לב: האפליקציה נרדמת כשלא משתמשים בה, והטעינה הראשונה יכולה לקחת עשרות שניות.</p>
+    </div>
+  </div>
+</section>
+
+<!-- סרטון הדמו -->
+<section class="section" id="video">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">סרטון דמו</h2>
+    <!-- TODO: להחליף ב-iframe של YouTube או בקובץ static/videos/demo.mp4 -->
+    <div class="placeholder">כאן יופיע סרטון דמו של 3 עד 5 דקות</div>
+  </div>
+</section>
+
+<!-- המצגת: מציגים מתוך העמוד -->
+<section class="section" id="slides">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">מצגת</h2>
+    <!-- TODO: להחליף ב-iframe שמציג את static/pdfs/slides.pdf, או בקישור למצגת -->
+    <div class="placeholder">כאן תופיע המצגת לכיתה (5 דקות)</div>
+  </div>
+</section>
+
+<!-- הבעיה -->
+<section class="section hero is-light">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">הבעיה</h2>
+    <div class="content has-text-justified">
+      <p>נציג מוקד IT בדרג הראשון מקבל עשרות פניות ביום, וצריך להחליט מהר על כל אחת: איזו תקלה זו, כמה היא דחופה, ולאיזה צוות להעביר אותה. טעות בעדיפות פירושה עובד שמחכה יותר מדי, או צוות שרודף אחרי בקשה פשוטה.</p>
+      <p>הבעיה הקשה באמת היא תקלה רחבה. כשששה עובדים מאותה מחלקה פותחים פנייה על VPN בתוך שעה, כל פנייה לבדה נראית כמו בעיה של עובד אחד. רק מי שרואה את כולן יחד מבין שמחלקה שלמה מושבתת.</p>
+    </div>
+  </div>
+</section>
+
+<!-- איך זה עובד -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">איך זה עובד</h2>
+    <div class="content">
+      <ol>
+        <li>הנציג מזין מספר עובד ותיאור חופשי של הפנייה.</li>
+        <li>הסוכן בודק את פרטי העובד, מחפש פתרון במאגר הידע, ובודק פניות פתוחות דומות.</li>
+        <li>הסוכן מציע קטגוריה, עדיפות וצוות, עם נימוק ומאמר "נסו קודם".</li>
+        <li>הנציג עורך אם צריך, ולוחץ "אשר". <strong>רק אז</strong> נפתח כרטיס. העצירה הזו כתובה בקוד, ולא רק בהוראות למודל.</li>
+      </ol>
+      <p><strong>כללי עדיפות:</strong>
+        <span class="priority p1">P1</span> מחלקה מושבתת או אירוע אבטחה ·
+        <span class="priority p2">P2</span> עובד לא יכול לעבוד ·
+        <span class="priority p3">P3</span> אפשר לעבוד, בקושי ·
+        <span class="priority p4">P4</span> בקשה, לא תקלה</p>
+    </div>
+
+    <h3 class="title is-4">ארבעה כלים דטרמיניסטיים</h3>
+    <div class="columns is-multiline">
+      <div class="column is-half"><div class="box tool-card"><p class="ltr"><code>get_employee</code></p><p>מחלקה, מחשב, אחריות והרשאת VPN.</p></div></div>
+      <div class="column is-half"><div class="box tool-card"><p class="ltr"><code>search_kb</code></p><p>חיפוש TF-IDF ב-40 מאמרי ידע בעברית.</p></div></div>
+      <div class="column is-half"><div class="box tool-card"><p class="ltr"><code>get_open_tickets</code></p><p>פניות פתוחות, וזיהוי תקלה רחבה: 5 עובדים ומעלה מאותה מחלקה בשעה האחרונה.</p></div></div>
+      <div class="column is-half"><div class="box tool-card"><p class="ltr"><code>create_ticket</code></p><p>פותח כרטיס, רק אחרי אישור הנציג.</p></div></div>
+    </div>
+    <p>כל החישובים נעשים בכלים, והמודל רק מפרש את מה שהם מחזירים. כל הנתונים סינתטיים.</p>
+  </div>
+</section>
+
+<!-- צילומי מסך -->
+<section class="section hero is-light" id="demo">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">הממשק</h2>
+    <p class="mb-4">ממשק Streamlit בעברית. כרטיס בצבע לפי עדיפות, פס אדום בתקלה רחבה, וכרטיס עריכה לפני האישור.</p>
+    <img class="shot" width="1280" height="1622" src="static/images/triage.webp" alt="מסך הטריאז': תקלת VPN רחבה בכספים, הצעה ב-P1 וכרטיס אישור">
+    <p class="has-text-centered is-size-6 mt-2 mb-5">תקלת VPN בכספים: הסוכן מזהה 6 פניות מאותה מחלקה בשעה האחרונה ומעלה את העדיפות ל-P1.</p>
+    <img class="shot" width="1280" height="1071" src="static/images/queue.webp" alt="תור הפניות הפתוחות ממוין לפי עדיפות">
+    <p class="has-text-centered is-size-6 mt-2">תור הפניות הפתוחות: ממוין לפי עדיפות ואז לפי זמן. מתחת לטבלה יש גרף לפי צוות.</p>
+  </div>
+</section>
+
+<!-- הערכה -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">הערכה והשוואת מודלים</h2>
+    <div class="content">
+      <p>40 פניות מתויגות: הצעת כרטיס, כפילות, ניסיונות הזרקת הוראות, שאלות שאין עליהן מידע, ופניות שדורשות הבהרה. כל מודל רץ על אותו סוכן, אותו פרומפט ואותם כלים. מדווחים אחוז הצלחה עם רווח סמך וילסון של 95%.</p>
+      <ul>
+        <li>המודל <bdi><b>nvidia/nemotron-3.5-super-vl:free</b></bdi> דרך OpenRouter הצליח ב-40 מתוך 40 פניות. רווח הסמך: <span dir="ltr">91.2%–100%</span>.</li>
+        <li>המודל <bdi><b>openai/gpt-oss-120b</b></bdi> דרך Groq הצליח ב-39 מתוך 40 פניות. רווח הסמך: <span dir="ltr">87.1%–99.6%</span>. בהרצה הראשונה התוצאה הייתה 38, ואחרי שתיקנו טעות בבדיקה עצמה היא עלתה ל-39.</li>
+      </ul>
+      <p>רווחי הסמך חופפים, ולכן אי אפשר לקבוע שמודל אחד אמין יותר מהשני. בחרנו לפי המכסה לדקה: nemotron הוא המודל הראשי באפליקציה, ו-gpt-oss-120b הוא מודל הגיבוי.</p>
+    </div>
+    <img class="shot" src="images/model_comparison.svg" alt="שיעור ההצלחה של הסוכן לפי מודל, עם רווח סמך וילסון של 95%">
+  </div>
+</section>
+
+<!-- דוח -->
+<section class="section hero is-light" id="report">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">הדוח</h2>
+    <!-- TODO: קישור לקובץ docs/report.pdf -->
+    <p>הדוח המלא (ארכיטקטורה, בחירת מודל, הערכה, ניתוח כשלים ותהליך העבודה עם AI) יפורסם כאן.</p>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">
+    <div class="content is-small">
+      <p>העמוד נבנה בעזרת <a href="https://github.com/eliahuhorwitz/Academic-project-page-template" target="_blank" rel="noopener">Academic Project Page Template</a>, שמבוססת על עמוד הפרויקט של <a href="https://nerfies.github.io" target="_blank" rel="noopener">Nerfies</a>.</p>
+      <p>This page was built using the <a href="https://github.com/eliahuhorwitz/Academic-project-page-template" target="_blank" rel="noopener">Academic Project Page Template</a>, which was adopted from the <a href="https://nerfies.github.io" target="_blank" rel="noopener">Nerfies</a> project page. Licensed under <a href="http://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
