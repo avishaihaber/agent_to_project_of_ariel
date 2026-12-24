@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540" font-family="Arial, Helvetica, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">שיעור ההצלחה של הסוכן לפי מודל</title>
+<desc id="d">openai/gpt-oss-120b: 39/40, 0.871-0.996; nvidia/nemotron-3.5-super-vl:free: 40/40, 0.912-1.000</desc>
+<rect width="1200" height="540" fill="#ffffff"/>
+<text x="1150.0" y="58.0" font-size="34" font-weight="700" fill="#191919" text-anchor="start" direction="rtl">שיעור ההצלחה של הסוכן לפי מודל</text>
+<text x="1150.0" y="98.0" font-size="22" font-weight="400" fill="#666666" text-anchor="start" direction="rtl">⁦40⁩ פניות לכל מודל. הנקודה היא שיעור ההצלחה, והקו הוא רווח וילסון ⁦95%⁩.</text>
+<line x1="60.0" y1="150" x2="60.0" y2="410" stroke="#e7e7e7" stroke-width="1"/>
+<text x="60.0" y="442.0" font-size="20" font-weight="400" fill="#666666" text-anchor="middle" direction="ltr">80%</text>
+<line x1="225.0" y1="150" x2="225.0" y2="410" stroke="#e7e7e7" stroke-width="1"/>
+<text x="225.0" y="442.0" font-size="20" font-weight="400" fill="#666666" text-anchor="middle" direction="ltr">85%</text>
+<line x1="390.0" y1="150" x2="390.0" y2="410" stroke="#e7e7e7" stroke-width="1"/>
+<text x="390.0" y="442.0" font-size="20" font-weight="400" fill="#666666" text-anchor="middle" direction="ltr">90%</text>
+<line x1="555.0" y1="150" x2="555.0" y2="410" stroke="#e7e7e7" stroke-width="1"/>
+<text x="555.0" y="442.0" font-size="20" font-weight="400" fill="#666666" text-anchor="middle" direction="ltr">95%</text>
+<line x1="720.0" y1="150" x2="720.0" y2="410" stroke="#e7e7e7" stroke-width="1"/>
+<text x="720.0" y="442.0" font-size="20" font-weight="400" fill="#666666" text-anchor="middle" direction="ltr">100%</text>
+<g stroke="#257de0" stroke-width="4" stroke-linecap="round"><line x1="294.3" y1="220.0" x2="706.8" y2="220.0"/><line x1="294.3" y1="209.0" x2="294.3" y2="231.0"/><line x1="706.8" y1="209.0" x2="706.8" y2="231.0"/></g>
+<circle cx="637.5" cy="220.0" r="11" fill="#257de0" stroke="#ffffff" stroke-width="3"/>
+<text x="1150.0" y="214.0" font-size="24" font-weight="700" fill="#191919" text-anchor="start" direction="rtl">⁦gpt-oss-120b⁩</text>
+<text x="1150.0" y="246.0" font-size="20" font-weight="400" fill="#666666" text-anchor="start" direction="rtl">⁦Groq⁩ · ⁦39/40⁩ · ⁦87.1% – 99.6%⁩</text>
+<g stroke="#257de0" stroke-width="4" stroke-linecap="round"><line x1="429.6" y1="340.0" x2="720.0" y2="340.0"/><line x1="429.6" y1="329.0" x2="429.6" y2="351.0"/></g>
+<circle cx="720.0" cy="340.0" r="11" fill="#257de0" stroke="#ffffff" stroke-width="3"/>
+<text x="1150.0" y="334.0" font-size="24" font-weight="700" fill="#191919" text-anchor="start" direction="rtl">⁦nemotron-3.5-super-vl⁩</text>
+<text x="1150.0" y="366.0" font-size="20" font-weight="400" fill="#666666" text-anchor="start" direction="rtl">⁦OpenRouter⁩ · ⁦40/40⁩ · ⁦91.2% – 100%⁩</text>
+<text x="1150.0" y="394.0" font-size="20" font-weight="700" fill="#191919" text-anchor="start" direction="rtl">✓ המודל שנבחר</text>
+<text x="1150.0" y="510.0" font-size="22" font-weight="400" fill="#191919" text-anchor="start" direction="rtl">הרווחים חופפים, ולכן אי אפשר לקבוע לפי הסט הזה שמודל אחד טוב יותר.</text>
+<text x="60.0" y="510.0" font-size="18" font-weight="400" fill="#666666" text-anchor="end" direction="rtl">הציר מתחיל ב-⁦80%⁩</text>
+</svg>
