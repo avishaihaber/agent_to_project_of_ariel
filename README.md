@@ -40,6 +40,20 @@ python -m pytest
 | `LLM_MODEL` | שם המודל אצל הספק |
 | `LLM_API_KEY` | מפתח ה-API |
 | `GROQ_API_KEY`, `OPENROUTER_API_KEY` | לא חובה. מפתח לכל ספק, להשוואת מודלים משני הספקים. אם חסר, ולספק הזה מוגדר `LLM_PROVIDER`, נלקח `LLM_API_KEY` |
+| `LLM_BACKUP_PROVIDER`, `LLM_BACKUP_MODEL` | לא חובה. מודל גיבוי שמופיע בסרגל הצד של האפליקציה, לשימוש כשהמודל הראשי מגיע למגבלת הקריאות. המפתח שלו נלקח מ-`GROQ_API_KEY` או מ-`OPENROUTER_API_KEY`, לפי הספק |
+
+בדמו החי המודל הראשי הוא `nvidia/nemotron-3.5-super-vl:free` ב-`openrouter`, ומודל הגיבוי הוא `openai/gpt-oss-120b` ב-`groq` (ההסבר בדוח, חלק 2). ב-Secrets של Streamlit Community Cloud כותבים את אותן שורות, כל ערך במירכאות:
+
+```toml
+LLM_PROVIDER = "openrouter"
+LLM_MODEL = "nvidia/nemotron-3.5-super-vl:free"
+LLM_BACKUP_PROVIDER = "groq"
+LLM_BACKUP_MODEL = "openai/gpt-oss-120b"
+OPENROUTER_API_KEY = "..."
+GROQ_API_KEY = "..."
+```
+
+אחרי שינוי ב-Secrets כדאי לבחור באפליקציה בענן Manage app ואז Reboot app, כדי לוודא שהערכים החדשים נטענו. אם שורה נמחקה מ-Secrets, רק הפעלה מחדש מוחקת אותה.
 
 הנתונים, הכלים והבדיקות עובדים בלי מפתח.
 

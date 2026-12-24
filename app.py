@@ -97,11 +97,13 @@ def available_models(env=None) -> tuple[list[tuple[str, LLMConfig]], str]:
 
 def load_secrets_into_env() -> None:
     """בענן הערכים נשמרים ב-Secrets של Streamlit. מעתיקים אותם למשתני הסביבה,
-    כדי שהקוד יעבוד באותה דרך גם מקומית (קובץ .env) וגם בענן."""
+    כדי שהקוד יעבוד באותה דרך גם מקומית (קובץ .env) וגם בענן.
+
+    דורסים ערך קיים, כדי ששינוי ב-Secrets ייכנס לתוקף בלי להפעיל את האפליקציה מחדש."""
     try:
         for name, value in st.secrets.items():
             if isinstance(value, str) and (name.startswith("LLM_") or name.endswith("_API_KEY")):
-                os.environ.setdefault(name, value)
+                os.environ[name] = value
     except Exception:  # אין קובץ secrets: עובדים עם .env בלבד
         pass
 
