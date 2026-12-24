@@ -22,6 +22,7 @@
 <circle cx="720.0" cy="340.0" r="11" fill="#257de0" stroke="#ffffff" stroke-width="3"/>
 <text x="1150.0" y="334.0" font-size="24" font-weight="700" fill="#191919" text-anchor="start" direction="rtl">⁦nemotron-3.5-super-vl⁩</text>
 <text x="1150.0" y="366.0" font-size="20" font-weight="400" fill="#666666" text-anchor="start" direction="rtl">⁦OpenRouter⁩ · ⁦40/40⁩ · ⁦91.2% – 100%⁩</text>
+<text x="1150.0" y="394.0" font-size="20" font-weight="700" fill="#191919" text-anchor="start" direction="rtl">✓ המודל שנבחר</text>
 <text x="1150.0" y="510.0" font-size="22" font-weight="400" fill="#191919" text-anchor="start" direction="rtl">הרווחים חופפים, ולכן אי אפשר לקבוע לפי הסט הזה שמודל אחד טוב יותר.</text>
 <text x="60.0" y="510.0" font-size="18" font-weight="400" fill="#666666" text-anchor="end" direction="rtl">הציר מתחיל ב-⁦80%⁩</text>
 </svg>
