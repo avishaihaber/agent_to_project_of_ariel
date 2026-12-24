@@ -16,7 +16,7 @@
     .p1 { background: #fde8e8; color: #b3261e; } .p2 { background: #fff0e0; color: #b35c00; }
     .p3 { background: #fff9db; color: #7a6100; } .p4 { background: #f1f3f4; color: #3c4043; }
     .placeholder { border: 2px dashed #bbb; border-radius: 10px; padding: 2.5rem 1rem; text-align: center; color: #777; }
-    .shot { border: 1px solid #ddd; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+    .shot { max-width: 100%; height: auto; border: 1px solid #ddd; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
     .tool-card { height: 100%; }
     .footer .content { text-align: center; }
   </style>
@@ -40,6 +40,7 @@
         <!-- TODO: קובץ המצגת, למשל static/pdfs/slides.pdf -->
         <a href="#slides" class="button is-dark is-rounded"><span>מצגת (בקרוב)</span></a>
       </div>
+      <p class="is-size-6 mt-3">⏳ שימו לב: האפליקציה נרדמת כשלא משתמשים בה, והטעינה הראשונה יכולה לקחת עשרות שניות.</p>
     </div>
   </div>
 </section>
@@ -107,9 +108,9 @@
   <div class="container is-max-desktop">
     <h2 class="title is-3">הממשק</h2>
     <p class="mb-4">ממשק Streamlit בעברית. כרטיס בצבע לפי עדיפות, פס אדום בתקלה רחבה, וכרטיס עריכה לפני האישור.</p>
-    <img class="shot" src="static/images/triage.webp" alt="מסך הטריאז': תקלת VPN רחבה בכספים, הצעה ב-P1 וכרטיס אישור">
+    <img class="shot" width="1280" height="1622" src="static/images/triage.webp" alt="מסך הטריאז': תקלת VPN רחבה בכספים, הצעה ב-P1 וכרטיס אישור">
     <p class="has-text-centered is-size-6 mt-2 mb-5">תקלת VPN בכספים: הסוכן מזהה 6 פניות מאותה מחלקה בשעה האחרונה ומעלה את העדיפות ל-P1.</p>
-    <img class="shot" src="static/images/queue.webp" alt="תור הפניות הפתוחות ממוין לפי עדיפות">
+    <img class="shot" width="1280" height="1071" src="static/images/queue.webp" alt="תור הפניות הפתוחות ממוין לפי עדיפות">
     <p class="has-text-centered is-size-6 mt-2">תור הפניות הפתוחות: ממוין לפי עדיפות ואז לפי זמן. מתחת לטבלה יש גרף לפי צוות.</p>
   </div>
 </section>
