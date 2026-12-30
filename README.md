@@ -4,14 +4,20 @@
 
 פרויקט גמר בקורס Vibe Coding. חברי הקבוצה: אבישי הברמן, בנימין בראונר, שלומי בדיחי.
 
+**קישורים:** [האפליקציה](https://agenttoprojectofariel-aef8ldzwxqbwwd3wqxzfl6.streamlit.app/) · [עמוד הנחיתה, עם הסרטון והמצגת](https://avishaihaber.github.io/agent_to_project_of_ariel/) · [הדוח (PDF)](docs/report.pdf)
+
+האפליקציה נרדמת כשלא משתמשים בה, והטעינה הראשונה יכולה לקחת עשרות שניות.
+
 ## מצב הפרויקט
 
 | רכיב | קבצים | מצב |
 |---|---|---|
 | נתונים, כלים ובדיקות | `data/`, `tools/`, `tests/` | מוכן |
-| לולאת הסוכן | `agent/` | נבנתה ונבדקה עם מודל מדומה. הורצה לראשונה מול מודל אמיתי, והממצאים ב-`docs/prompt_injection.md` |
-| הערכה | `eval/` | מערך של 40 פניות מתויגות וסקריפט הרצה. הערכה מלאה של שני מודלים הושלמה ב-23.12.2026, והסיכום ב-`eval/results/20261223-combined.json` |
-| ממשק, דמו חי ועמוד נחיתה | `app.py` | בפיתוח |
+| לולאת הסוכן | `agent/` | מוכן. ניסיונות ה-injection והממצאים מהם ב-`docs/prompt_injection.md` |
+| הערכה | `eval/` | מוכן. מערך של 40 פניות מתויגות וסקריפט הרצה. הערכה מלאה של שני מודלים הושלמה ב-23.12.2026, והסיכום ב-`eval/results/20261223-combined.json` |
+| ממשק ודמו חי | `app.py` | מוכן, רץ ב-Streamlit Community Cloud |
+| עמוד נחיתה, סרטון ומצגת | `docs/index.html`, `docs/static/` | מוכן, מתפרסם ב-GitHub Pages מתוך `docs/` |
+| דוח | `docs/report/`, `docs/report.pdf` | מוכן. ה-PDF נוצר מחמשת קובצי ה-Markdown, ואחרי שינוי בהם צריך להפיק אותו מחדש |
 
 ## התקנה
 
@@ -42,7 +48,7 @@ python -m pytest
 | `GROQ_API_KEY`, `OPENROUTER_API_KEY` | לא חובה. מפתח לכל ספק, להשוואת מודלים משני הספקים. אם חסר, ולספק הזה מוגדר `LLM_PROVIDER`, נלקח `LLM_API_KEY` |
 | `LLM_BACKUP_PROVIDER`, `LLM_BACKUP_MODEL` | לא חובה. מודל גיבוי שמופיע בסרגל הצד של האפליקציה, לשימוש כשהמודל הראשי מגיע למגבלת הקריאות. המפתח שלו נלקח מ-`GROQ_API_KEY` או מ-`OPENROUTER_API_KEY`, לפי הספק |
 
-בדמו החי המודל הראשי הוא `nvidia/nemotron-3.5-super-vl:free` ב-`openrouter`, ומודל הגיבוי הוא `openai/gpt-oss-120b` ב-`groq` (ההסבר בדוח, חלק 2). ב-Secrets של Streamlit Community Cloud כותבים את אותן שורות, כל ערך במירכאות:
+בדמו החי המודל הראשי הוא `nvidia/nemotron-3.5-super-vl:free` ב-`openrouter`, ומודל הגיבוי הוא `openai/gpt-oss-120b` ב-`groq` (ההסבר בדוח, חלק 3). ב-Secrets של Streamlit Community Cloud כותבים את אותן שורות, כל ערך במירכאות:
 
 ```toml
 LLM_PROVIDER = "openrouter"
@@ -56,6 +62,16 @@ GROQ_API_KEY = "..."
 אחרי שינוי ב-Secrets כדאי לבחור באפליקציה בענן Manage app ואז Reboot app, כדי לוודא שהערכים החדשים נטענו. אם שורה נמחקה מ-Secrets, רק הפעלה מחדש מוחקת אותה.
 
 הנתונים, הכלים והבדיקות עובדים בלי מפתח.
+
+## הפעלת האפליקציה
+
+אחרי שממלאים את `.env`:
+
+```bash
+streamlit run app.py
+```
+
+האפליקציה נפתחת בדפדפן בכתובת `http://localhost:8501`.
 
 ## הכלים
 

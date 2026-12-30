@@ -15,7 +15,7 @@
     .priority { display: inline-block; padding: 2px 10px; border-radius: 6px; font-weight: 700; }
     .p1 { background: #fde8e8; color: #b3261e; } .p2 { background: #fff0e0; color: #b35c00; }
     .p3 { background: #fff9db; color: #7a6100; } .p4 { background: #f1f3f4; color: #3c4043; }
-    .placeholder { border: 2px dashed #bbb; border-radius: 10px; padding: 2.5rem 1rem; text-align: center; color: #777; }
+    .media { display: block; width: 100%; aspect-ratio: 16 / 9; border: 1px solid #ddd; border-radius: 10px; background: #fff; }
     .shot { max-width: 100%; height: auto; border: 1px solid #ddd; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
     .tool-card { height: 100%; }
     .footer .content { text-align: center; }
@@ -34,11 +34,9 @@
       <div class="publication-links" style="margin-top:1.5rem">
         <a href="https://agenttoprojectofariel-aef8ldzwxqbwwd3wqxzfl6.streamlit.app/" target="_blank" rel="noopener" class="button is-dark is-rounded"><span>דמו חי</span></a>
         <a href="https://github.com/avishaihaber/agent_to_project_of_ariel" target="_blank" rel="noopener" class="button is-dark is-rounded"><span>קוד ב-GitHub</span></a>
-        <!-- TODO: קישור לדוח ה-PDF -->
-        <a href="#report" class="button is-dark is-rounded"><span>הדוח (בקרוב)</span></a>
+        <a href="report.pdf" target="_blank" rel="noopener" class="button is-dark is-rounded"><span>הדוח (PDF)</span></a>
         <a href="#video" class="button is-dark is-rounded"><span>סרטון</span></a>
-        <!-- TODO: קובץ המצגת, למשל static/pdfs/slides.pdf -->
-        <a href="#slides" class="button is-dark is-rounded"><span>מצגת (בקרוב)</span></a>
+        <a href="#slides" class="button is-dark is-rounded"><span>מצגת</span></a>
       </div>
       <p class="is-size-6 mt-3">⏳ שימו לב: האפליקציה נרדמת כשלא משתמשים בה, והטעינה הראשונה יכולה לקחת עשרות שניות.</p>
     </div>
@@ -49,8 +47,10 @@
 <section class="section" id="video">
   <div class="container is-max-desktop">
     <h2 class="title is-3">סרטון דמו</h2>
-    <!-- TODO: להחליף ב-iframe של YouTube או בקובץ static/videos/demo.mp4 -->
-    <div class="placeholder">כאן יופיע סרטון דמו של 3 עד 5 דקות</div>
+    <video class="media" controls preload="metadata" playsinline src="static/videos/demo.mp4#t=1" aria-label="סרטון הדגמה של הסוכן">
+      הדפדפן לא מציג וידאו. <a href="static/videos/demo.mp4">להורדת הסרטון</a>
+    </video>
+    <p class="has-text-centered is-size-6 mt-2">הסוכן מטפל בפניית VPN מההתחלה ועד פתיחת הכרטיס, ומה למדנו מהעבודה עם AI. קריינות: AI.</p>
   </div>
 </section>
 
@@ -58,8 +58,8 @@
 <section class="section" id="slides">
   <div class="container is-max-desktop">
     <h2 class="title is-3">מצגת</h2>
-    <!-- TODO: להחליף ב-iframe שמציג את static/pdfs/slides.pdf, או בקישור למצגת -->
-    <div class="placeholder">כאן תופיע המצגת לכיתה (5 דקות)</div>
+    <iframe class="media" src="static/pdfs/slides.pdf#navpanes=0&view=Fit" title="המצגת לכיתה" loading="lazy"></iframe>
+    <p class="has-text-centered mt-3"><a href="static/pdfs/slides.pdf" target="_blank" rel="noopener">לפתיחת המצגת בלשונית חדשה</a></p>
   </div>
 </section>
 
@@ -135,8 +135,8 @@
 <section class="section hero is-light" id="report">
   <div class="container is-max-desktop">
     <h2 class="title is-3">הדוח</h2>
-    <!-- TODO: קישור לקובץ docs/report.pdf -->
-    <p>הדוח המלא (ארכיטקטורה, בחירת מודל, הערכה, ניתוח כשלים ותהליך העבודה עם AI) יפורסם כאן.</p>
+    <p class="mb-4">שלושה עמודים: הבעיה והנתונים, איך הכלי בנוי, בחירת המודל, ההערכה והכשלים, ותהליך העבודה עם AI ו-git.</p>
+    <a href="report.pdf" target="_blank" rel="noopener" class="button is-dark is-rounded"><span>לקריאת הדוח (PDF)</span></a>
   </div>
 </section>
 
